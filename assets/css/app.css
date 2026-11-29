@@ -577,3 +577,15 @@ h1,h2,h3,h4{letter-spacing:-.01em}
 .mono,code,.vin,.plate{font-family:var(--mono)}
 .footer{background:var(--navy);--text:#fff;--muted:#B6C4D6;--border:rgba(255,255,255,.14);color:#fff}
 .footer a{color:#E2E8F0}
+/* вибір перевірки 69 / 500 */
+.vc-tiers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.1rem}
+.vc-tier{position:relative;border:1.5px solid var(--border);border-radius:12px;padding:12px 12px 10px;cursor:pointer;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.vc-tier:hover{border-color:var(--muted)}
+.vc-tier:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.vc-tier.on{border-color:var(--blue);box-shadow:0 0 0 3px rgba(180,83,9,.12)}
+.vc-tier-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:.25rem}
+.vc-tier-top b{font-size:14px;line-height:1.25}
+.vc-tier-price{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px;white-space:nowrap}
+.vc-tier-badge{position:absolute;top:-9px;right:10px;background:var(--navy);color:#fff;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px}
+.vc-expert-in{margin:0;border:0;padding:0}
+@media(max-width:480px){.vc-tiers{grid-template-columns:1fr}.vc-tier-badge{top:-8px}}

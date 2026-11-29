@@ -283,12 +283,13 @@ const VehicleCheck = (() => {
   // ── детальна перевірка за VIN (вручну, за реєстрами) — 500 грн, довідка приходить на email ──
   let EXPERT_PRICE = 500;
   const EXPERT_SECTIONS = [['restrictions', 'Обмеження'], ['drorm', 'ДРОРМ'], ['fines', 'Штрафи'], ['enforcement', 'Виконавчі провадження'], ['encumbrances', 'Обтяження'], ['conclusion', 'Висновок']];
-  function expertBox(q, src, needVin){
+  function expertBox(q, src, needVin, inline){
     if (!q) return '';
     const id = 'vx' + Math.random().toString(36).slice(2, 7);
-    return '<div class="card vc-expert no-print" id="' + id + '" data-q="' + esc(q) + '" data-src="' + esc(src || '') + '">' +
+    return '<div class="' + (inline ? 'vc-expert vc-expert-in' : 'card vc-expert') + ' no-print" id="' + id + '" data-q="' + esc(q) + '" data-src="' + esc(src || '') + '">' +
+      (inline ? '<ul class="text-sm" style="margin:0 0 .9rem;padding-left:18px;line-height:1.7"><li><b>Усе з повного звіту МВС</b> — посилання прийде на email одразу після оплати</li><li>Обмеження на реєстраційні дії</li><li>ДРОРМ: застава, обтяження</li><li>Штрафи й виконавчі провадження</li><li>Довідка з висновком експерта (PDF), без персональних даних</li></ul>' :
       '<div class="vc-expert-head"><i class="ti ti-file-search"></i><div><b>Детальна перевірка за реєстрами</b>' +
-      '<div class="text-sm text-muted">Обмеження, ДРОРМ, штрафи, виконавчі провадження та обтяження — за VIN</div></div></div>' +
+      '<div class="text-sm text-muted">Обмеження, ДРОРМ, штрафи, виконавчі провадження та обтяження — за VIN</div></div></div>') +
       '<button class="btn btn-block vc-expert-btn" onclick="VehicleCheck.expertOpen(\'' + id + '\')"><i class="ti ti-shield-check"></i>Замовити детальну перевірку · ' + EXPERT_PRICE + ' грн</button>' +
       '<div class="vc-expert-form" style="display:none">' +
         (needVin ? '<div class="field"><label class="label">VIN авто</label><input class="input" data-f="vin" maxlength="17" placeholder="17 символів" style="text-transform:uppercase"></div>' : '') +
@@ -375,7 +376,7 @@ const VehicleCheck = (() => {
       '<h4 class="vc-h">Останній запис</h4><div class="vc-tiles">' + lockTile('Дата', '14.06.2023', 'calendar') + lockTile('Операція', 'Перереєстрація на нового власника', 'file-text') +
         lockTile('Регіон', 'Київська обл.', 'map-pin') + lockTile('Власник', 'Фізична особа', 'user') + '</div>' +
       '<a class="btn btn-ghost btn-block vc-histbtn" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-lock"></i>Історія реєстрацій · ' + (L.history || r.events) + ' ' + plural(L.history || r.events, 'запис', 'записи', 'записів') + '</a>' +
-      '</div>' + buyBox(r) + expertBox(r.q, 'summary', false) + nextStep(r, null) + watchBox(r.q, 'summary') + cvBox(r.by === 'vin' ? r.q : r.q, 'summary', r.by === 'vin' ? !isUaVin(r.q) : (r.origin === 'import' || (r.vin_info && r.vin_info.country && r.vin_info.country !== 'Україна'))) + '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт · ' + PACKS[1] + ' грн</a>';
+      '</div>' + buyBox(r) + nextStep(r, null) + watchBox(r.q, 'summary') + cvBox(r.by === 'vin' ? r.q : r.q, 'summary', r.by === 'vin' ? !isUaVin(r.q) : (r.origin === 'import' || (r.vin_info && r.vin_info.country && r.vin_info.country !== 'Україна'))) + '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт · ' + PACKS[1] + ' грн</a>';
   }
   // «Стежити за авто»: безкоштовні сповіщення в Telegram про нові операції МВС і розшук (функція vehicle-watch)
   const watchBox = (q, src) => !q ? '' : '<div class="card vc-watch no-print" style="margin-top:1rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
@@ -446,8 +447,30 @@ const VehicleCheck = (() => {
       '<p class="text-xs text-muted" style="margin:.4rem 0 0">Пакет: перший звіт — на це авто, решту використаєте для будь-яких інших авто будь-коли.</p>';
   }
   const payLabel = () => (pack > 1 ? 'Оплатити ' + PACKS[pack] + ' грн · ' + pack + ' звітів' : 'Оплатити карткою ' + PACKS[1] + ' грн');
+  // вибір перевірки: 69 (за замовчуванням — звичний шлях не змінюється) або 500 (детальна + повний звіт у комплекті)
+  function tierPick(t){
+    document.querySelectorAll('.vc-tier').forEach(el => { const on = el.dataset.t === t; el.classList.toggle('on', on); el.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    const a = document.getElementById('vcTierBasic'), b = document.getElementById('vcTierExpert');
+    if (a) a.style.display = t === 'basic' ? '' : 'none';
+    if (b){
+      b.style.display = t === 'expert' ? '' : 'none';
+      if (t === 'expert'){ const x = b.querySelector('.vc-expert'); if (x) expertOpen(x.id); }
+    }
+    try{ track('tier_pick', { tier: t }); }catch(x){}
+  }
+  function tierBox(r){
+    return '<div class="vc-tiers" role="radiogroup" aria-label="Оберіть перевірку">' +
+      '<div class="vc-tier on" data-t="basic" role="radio" aria-checked="true" tabindex="0" onclick="VehicleCheck.tierPick(\'basic\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();VehicleCheck.tierPick(\'basic\')}">' +
+        '<div class="vc-tier-top"><b>Повний звіт МВС</b><span class="vc-tier-price">' + PACKS[1] + ' грн</span></div>' +
+        '<div class="text-xs text-muted">Історія реєстрацій, VIN, розшук, оголошення — одразу</div></div>' +
+      '<div class="vc-tier vc-tier-x" data-t="expert" role="radio" aria-checked="false" tabindex="0" onclick="VehicleCheck.tierPick(\'expert\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();VehicleCheck.tierPick(\'expert\')}">' +
+        '<span class="vc-tier-badge">Перед купівлею</span>' +
+        '<div class="vc-tier-top"><b>Детальна перевірка</b><span class="vc-tier-price">' + EXPERT_PRICE + ' грн</span></div>' +
+        '<div class="text-xs text-muted">Повний звіт МВС + обмеження, ДРОРМ, штрафи, виконавчі, обтяження</div></div>' +
+      '</div>';
+  }
   function buyBox(r){
-    return '<div class="card vc-buy" id="vcBuy"><div><h3 style="margin:0 0 .35rem;font-size:18px">Повний звіт про це авто</h3>' +
+    return '<div class="card vc-buy" id="vcBuy">' + tierBox(r) + '<div id="vcTierExpert" style="display:none">' + expertBox(r.q, 'tier', false, true) + '</div><div id="vcTierBasic"><div><h3 style="margin:0 0 .35rem;font-size:18px">Повний звіт про це авто</h3>' +
       '<ul class="text-sm" style="margin:0;padding-left:18px;line-height:1.7"><li>Уся історія: кожна реєстрація, перереєстрація й зняття з обліку з датою, областю й ТСЦ</li>' +
       '<li>Повний VIN і номерні знаки авто</li><li>Тип власника на кожному етапі (фізична чи юридична особа), зміни кольору, пального, перереєстрації</li>' +
       '<li>Подробиці з бази розшуку МВС: дата, орган поліції, номери кузова й двигуна</li>' +
@@ -458,7 +481,7 @@ const VehicleCheck = (() => {
       '<div id="vcCab" style="display:none;margin-top:.75rem"><button class="btn btn-primary btn-block" id="vcBtn" onclick="VehicleCheck.run()"></button><div class="text-xs text-muted" id="vcCabNote" style="margin-top:.4rem"></div></div>' +
       '<div id="vcCard" style="margin-top:.75rem"><div class="field"><label class="label" for="vcEmail">Email для чека й посилання на звіт</label><input class="input" id="vcEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>' +
       '<button class="btn btn-block" id="vcPay" style="background:var(--blue);color:#fff;font-weight:600" onclick="VehicleCheck.payCard()"><i class="ti ti-credit-card"></i>' + payLabel() + '</button>' +
-      '<p class="text-xs text-muted" style="margin:.5rem 0 0">WayForPay: Visa, Mastercard, Apple Pay, Google Pay. Звіт відкриється одразу після оплати й прийде на email.</p></div></div>';
+      '<p class="text-xs text-muted" style="margin:.5rem 0 0">WayForPay: Visa, Mastercard, Apple Pay, Google Pay. Звіт відкриється одразу після оплати й прийде на email.</p></div></div></div>';
   }
   // кабінет: кнопка залежить від залишку пакета й вибраної кількості
   let cabLeft = 0;
@@ -711,5 +734,5 @@ const VehicleCheck = (() => {
   }
   function show(k){ const c = (window.__vcHist || [])[k]; if (c) openReport({ ...c.report, price: c.price }); }
 
-  return { expertOpen, expertPay, expertBox, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
+  return { expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
 })();

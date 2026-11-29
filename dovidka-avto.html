@@ -64,6 +64,7 @@
         try{ localStorage.setItem('vx:' + t, '1'); }catch(e){}
         tracked = true; try{ track('purchase', { value: 500, currency: 'UAH', transaction_id: 'vx' + t.slice(0, 10), items: [{ item_name: 'vehicle_expert' }] }); sessionStorage.setItem('vxTracked', t); }catch(e){}
       }
+      const rep = d.report_token ? '<a class="btn btn-block no-print" style="margin-top:1rem;background:var(--blue);color:#fff;font-weight:600" href="/zvit-avto?t=' + encodeURIComponent(d.report_token) + '"><i class="ti ti-file-text"></i>Відкрити повний звіт МВС (у комплекті)</a>' : '';
       if (d.status === 'done' && d.result){
         const S = (d.result.sections || {});
         const secs = VehicleCheck.EXPERT_SECTIONS.map(([k, label]) => {
@@ -74,13 +75,13 @@
         box.innerHTML = '<div class="vx-doc">' + head(d) +
           '<div class="text-xs text-muted" style="margin:.35rem 0 1rem">Дата перевірки: ' + dt(d.done_at) + '</div>' + secs +
           '<p class="text-xs text-muted" style="margin-top:1rem">Довідка містить відомості станом на дату перевірки, без персональних даних. НомерОК · forwardcarua.com</p></div>' +
-          '<div class="row no-print" style="gap:8px;margin-top:1rem"><button class="btn btn-primary" onclick="window.print()"><i class="ti ti-file-download"></i>Завантажити PDF</button></div>';
+          '<div class="row no-print" style="gap:8px;margin-top:1rem"><button class="btn btn-primary" onclick="window.print()"><i class="ti ti-file-download"></i>Завантажити PDF</button></div>' + rep;
         document.title = 'Довідка про авто ' + d.vin + ' | НомерОК';
         return;
       }
       if (paid){
         box.innerHTML = head(d) + '<div style="margin-top:1rem;padding:14px;border-radius:10px;background:rgba(245,166,35,.08);border:.5px solid rgba(245,166,35,.4)"><b><i class="ti ti-clock"></i> Оплату отримано — перевірка в роботі</b>' +
-          '<p class="text-sm text-muted" style="margin:.35rem 0 0">Коли довідка буде готова, ми надішлемо лист на ваш email, а вона з’явиться на цій сторінці.</p></div>';
+          '<p class="text-sm text-muted" style="margin:.35rem 0 0">Коли довідка буде готова, ми надішлемо лист на ваш email, а вона з’явиться на цій сторінці.</p></div>' + rep;
         return;
       }
       if (d.status === 'pending' || d.status === 'inprocessing'){

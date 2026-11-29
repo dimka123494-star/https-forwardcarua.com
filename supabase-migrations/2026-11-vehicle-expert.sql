@@ -47,3 +47,7 @@ begin
   return new;
 end $$;
 create or replace trigger vehicle_expert_notify before update on vehicle_expert_orders for each row execute function vehicle_expert_notify();
+
+-- 2026-11-29: у комплекті з детальною перевіркою — повний звіт МВС (vehicle_orders на 0 грн, створює тригер при оплаті)
+alter table vehicle_expert_orders add column if not exists report_token text;
+-- vehicle_expert_notify(): при переході в 'paid' вставляє vehicle_orders(token, q, email, 0, 'paid', 'vexp-rep-'||id, emailed_at=now()) і пише new.report_token
