@@ -98,6 +98,7 @@
   <button class="adm-link" data-p="billing" onclick="pane('billing',this)"><i class="ti ti-credit-card"></i>Платежі</button>
   <button class="adm-link" data-p="checks" onclick="pane('checks',this)"><i class="ti ti-shield-search"></i>Перевірки компаній і авто</button>
   <button class="adm-link" data-p="vexpert" onclick="pane('vexpert',this)"><i class="ti ti-file-search"></i>Детальні перевірки авто <span class="cab-badge" id="vxBadge" style="display:none">0</span></button>
+  <button class="adm-link" data-p="cdocs" onclick="pane('cdocs',this)"><i class="ti ti-gavel"></i>Документи до суду <span class="cab-badge" id="cdBadge" style="display:none">0</span></button>
 </aside>
 <div class="adm-shade" onclick="document.body.classList.remove('adm-open')"></div>
 
@@ -358,6 +359,16 @@
       <p class="hint" style="margin:0 0 1rem">Клієнт оплатив 500 грн. Перевірте авто за VIN, заповніть розділи довідки (без персональних даних) і збережіть зі статусом «Готово» — клієнт отримає лист з посиланням на довідку.</p>
       <div id="vxList"></div>
     </section>
+    <section class="cab-pane" id="pane-cdocs">
+      <div class="spread" style="margin-bottom:1rem">
+        <h1 class="h-md">Документи до суду <span class="text-sm text-muted" id="cdTotal"></span></h1>
+        <select class="input" style="width:220px" id="cdF" onchange="renderCd()">
+          <option value="open">На перевірку адвокатом</option><option value="waitlist">Хотіли купити (без оплати)</option><option value="paid">Усі оплачені</option><option value="all">Усі</option>
+        </select>
+      </div>
+      <p class="hint" style="margin:0 0 1rem">Конструктор advokat-poruch.com/dokumenty. «З гарантією»: перевірте текст, виправте (рядки: <code>^</code> шапка праворуч, <code>#</code> заголовок, <code>-</code> пункт, порожній рядок — новий абзац) і збережіть зі статусом «Готово» — клієнт отримає лист. «Суд повернув» — гарантія: виправте й знову «Готово».</p>
+      <div id="cdList"></div>
+    </section>
     <section class="cab-pane" id="pane-checks">
       <div class="spread" style="margin-bottom:1rem">
         <h1 class="h-md">Перевірки компаній і авто <span class="text-sm text-muted" id="ckTotal"></span></h1>
@@ -594,6 +605,7 @@ async function loadAll(){
   rmLoadPrices();
   loadChecks().catch(e => console.error(e));
   loadVx().catch(e => console.error(e));
+  loadCd().catch(e => console.error(e));
   loadMkt().catch(e => console.error(e));
   try { sentAdm = await adminSent(); renderSentAdm(); } catch(e){ console.error(e); }
   try { delegAdm = await adminDeleg(); renderDelegAdm(); } catch(e){ console.error(e); }
@@ -675,6 +687,70 @@ async function saveVx(id){
     if (error) throw error;
     await loadVx(); showToast(status === 'done' && r.status !== 'done' ? 'Готово — лист клієнту надіслано' : 'Збережено');
   }catch(e){ showToast('Не вдалося зберегти: ' + (e.message || e), 'error'); }
+}
+
+/* ---------- Документи до суду (advokat-poruch.com) ---------- */
+let cdAdm = [];
+const CD_ST = { waitlist: ['Без оплати', 'var(--text-3)'], pending: ['Не оплачено', 'var(--text-3)'], ready: ['Шаблон видано', 'var(--blue)'], review: ['На перевірку', 'var(--green)'], done: ['Готово', 'var(--blue)'], returned: ['Суд повернув', 'var(--red)'], cancelled: ['Скасовано', 'var(--red)'], declined: ['Відхилено', 'var(--text-3)'] };
+const CD_PAID = ['ready', 'review', 'done', 'returned'];
+async function loadCd(){
+  const sb = await sbReady();
+  const { data, error } = await sb.from('court_doc_orders').select('*').order('created_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  cdAdm = data || []; renderCd();
+}
+function renderCd(){
+  const f = document.getElementById('cdF').value;
+  const list = cdAdm.filter(r => f === 'all' ? true : f === 'open' ? ['review', 'returned'].includes(r.status) : f === 'waitlist' ? r.status === 'waitlist' : CD_PAID.includes(r.status));
+  const open = cdAdm.filter(r => ['review', 'returned'].includes(r.status)).length;
+  const bd = document.getElementById('cdBadge'); bd.textContent = open; bd.style.display = open ? '' : 'none';
+  document.getElementById('cdTotal').textContent = '· оплачено ' + cdAdm.filter(r => CD_PAID.includes(r.status)).length;
+  document.getElementById('cdList').innerHTML = list.length ? list.map(r => {
+    const st = CD_ST[r.status] || [r.status, 'var(--text-3)'], a = r.answers || {}, pro = r.tier === 'pro';
+    const ans = Object.keys(a).filter(k => a[k] !== '' && a[k] !== false).map(k => '<div><span class="text-muted">' + esc(k) + ':</span> ' + esc(a[k] === true ? 'так' : a[k]) + '</div>').join('');
+    const edit = pro && ['review', 'returned', 'done'].includes(r.status);
+    return '<div class="card" style="margin-bottom:12px' + (['review', 'returned'].includes(r.status) ? ';border-color:rgba(16,185,129,.45)' : '') + '">' +
+      '<div class="spread" style="align-items:flex-start;gap:10px"><div>' +
+        '<div style="font-weight:600">' + esc(r.title) + ' · ' + (pro ? 'З гарантією' : 'Шаблон') + '</div>' +
+        '<div class="text-xs text-muted">' + esc(a.p_name || '') + ' · ' + esc(r.email) + (r.phone ? ' · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '') + ' · ' + uah(r.amount) + ' · ' + new Date(r.created_at).toLocaleString('uk-UA') +
+          (r.paid_at ? ' · оплачено ' + new Date(r.paid_at).toLocaleString('uk-UA') : '') + (r.utm && r.utm.utm_source ? ' · ' + esc(r.utm.utm_source) : '') + '</div>' +
+        (r.return_note ? '<div class="text-sm" style="margin-top:6px;color:var(--red)">Суд повернув: ' + esc(r.return_note) + '</div>' : '') +
+      '</div><span class="badge" style="border:.5px solid ' + st[1] + ';color:' + st[1] + '">' + st[0] + '</span></div>' +
+      '<details style="margin-top:8px"><summary class="text-sm" style="cursor:pointer">Відповіді анкети</summary><div class="text-sm" style="margin-top:6px;line-height:1.6">' + ans + '</div></details>' +
+      (edit ? '<div class="field" style="margin-top:10px"><label class="label">Текст документа</label><textarea class="input" id="cd-src-' + r.id + '" style="min-height:320px;font-family:monospace;font-size:13px;line-height:1.45">' + esc(r.src) + '</textarea></div>' +
+        '<div class="field"><label class="label">Нотатка (бачите лише ви)</label><input class="input" id="cd-note-' + r.id + '" value="' + esc(r.admin_note || '') + '"></div>' : '') +
+      '<div class="spread" style="gap:8px;flex-wrap:wrap;margin-top:10px">' +
+        (edit ? '<select class="input" style="width:200px" id="cd-st-' + r.id + '">' + ['review', 'returned', 'done', 'cancelled'].map(k => '<option value="' + k + '"' + (r.status === k ? ' selected' : '') + '>' + CD_ST[k][0] + '</option>').join('') + '</select>' : '<span></span>') +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          ((CD_PAID.includes(r.status)) ? '<a class="btn btn-ghost btn-sm" href="https://advokat-poruch.com/dokument?t=' + esc(r.token) + '" target="_blank"><i class="ti ti-eye"></i> Сторінка клієнта</a>' : '') +
+          (['waitlist', 'pending'].includes(r.status) ? '<button class="btn btn-ghost btn-sm" onclick="cdGrant(\'' + r.id + '\')"><i class="ti ti-check"></i> Видати без оплати на сайті</button>' : '') +
+          (edit ? '<button class="btn btn-primary btn-sm" onclick="saveCd(\'' + r.id + '\')">Зберегти</button>' : '') +
+        '</div></div>' +
+    '</div>';
+  }).join('') : '<div class="empty"><strong>Немає замовлень</strong>Тут зʼявляться документи, замовлені на advokat-poruch.com/dokumenty.</div>';
+}
+async function saveCd(id){
+  const r = cdAdm.find(x => x.id === id); if (!r) return;
+  const src = document.getElementById('cd-src-' + id).value.replace(/\r/g, '');
+  const status = document.getElementById('cd-st-' + id).value;
+  if (status === 'done' && r.status !== 'done' && !confirm('Позначити готовим? Клієнт отримає лист з посиланням на документ.')) return;
+  try{
+    const sb = await sbReady();
+    const { error } = await sb.from('court_doc_orders').update({ src, status, admin_note: document.getElementById('cd-note-' + id).value.trim() || null }).eq('id', id);
+    if (error) throw error;
+    await loadCd(); showToast(status === 'done' && r.status !== 'done' ? 'Готово — лист клієнту надіслано' : 'Збережено');
+  }catch(e){ showToast('Не вдалося зберегти: ' + (e.message || e), 'error'); }
+}
+async function cdGrant(id){
+  const r = cdAdm.find(x => x.id === id); if (!r) return;
+  if (!confirm('Видати документ клієнту без оплати на сайті (оплатив іншим способом або тест)? Клієнт отримає лист.')) return;
+  try{
+    const sb = await sbReady();
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch('https://ecdfpqhbaqjqurzedunh.supabase.co/functions/v1/court-docs', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'test_paid', t: r.token }) });
+    if (!res.ok) throw new Error((await res.json()).error || res.status);
+    await loadCd(); showToast('Видано — лист клієнту надіслано');
+  }catch(e){ showToast('Не вдалося: ' + (e.message || e), 'error'); }
 }
 
 /* ---------- Вантажі ---------- */
