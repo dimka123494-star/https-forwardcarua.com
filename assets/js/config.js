@@ -209,3 +209,6 @@ function track(event, params = {}){
   // repeat — безкоштовний повторний перегляд, не покупка; transaction_id прибирає дублі при повторному відкритті звіту
   if (label && !params.test && !params.repeat) gtag('event', 'conversion', { send_to: ADS_ID + '/' + label, value: Number(params.value) || 1, currency: 'UAH', transaction_id: params.id || params.transaction_id || undefined });
 }
+
+// Розширені конверсії Google Ads: email/телефон із будь-якої форми перед конверсією (Google хешує сам)
+document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySelector('input[type=email]'),ph=f.querySelector('input[type=tel],input[name*=phone]'),d={};if(em&&/@/.test(em.value))d.email=em.value.trim().toLowerCase();if(ph){var n=ph.value.replace(/\D/g,'');if(n.length===10&&n[0]==='0')n='38'+n;if(n.length>=11)d.phone_number='+'+n;}if(d.email||d.phone_number)(typeof gtag==='function')&&gtag('set','user_data',d);}catch(x){}},true);
