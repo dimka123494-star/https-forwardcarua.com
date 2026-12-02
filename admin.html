@@ -363,7 +363,7 @@
       <div class="spread" style="margin-bottom:1rem">
         <h1 class="h-md">Документи до суду <span class="text-sm text-muted" id="cdTotal"></span></h1>
         <select class="input" style="width:220px" id="cdF" onchange="renderCd()">
-          <option value="open">На перевірку адвокатом</option><option value="waitlist">Хотіли купити (без оплати)</option><option value="paid">Усі оплачені</option><option value="all">Усі</option>
+          <option value="open">На перевірку адвокатом</option><option value="waitlist">Не оплатили</option><option value="paid">Усі оплачені</option><option value="all">Усі</option>
         </select>
       </div>
       <p class="hint" style="margin:0 0 1rem">Конструктор advokat-poruch.com/dokumenty. «З гарантією»: перевірте текст, виправте (рядки: <code>^</code> шапка праворуч, <code>#</code> заголовок, <code>-</code> пункт, порожній рядок — новий абзац) і збережіть зі статусом «Готово» — клієнт отримає лист. «Суд повернув» — гарантія: виправте й знову «Готово».</p>
@@ -657,7 +657,7 @@ function renderVx(){
       '<div class="spread" style="align-items:flex-start;gap:10px"><div>' +
         '<div style="font-weight:600">' + esc(r.vehicle || 'Авто') + ' · <span style="font-family:monospace">' + esc(r.vin) + '</span> <button class="btn-quiet" title="Скопіювати VIN" onclick="navigator.clipboard.writeText(\'' + esc(r.vin) + '\').then(()=>showToast(\'VIN скопійовано\'))"><i class="ti ti-copy"></i></button></div>' +
         '<div class="text-xs text-muted">Запит: <a href="/perevirka-avto?q=' + encodeURIComponent(r.q) + '" target="_blank">' + esc(r.q) + '</a> · ' + esc(r.email) + (r.phone ? ' · ' + esc(r.phone) : '') +
-          ' · ' + uah(r.amount) + ' · ' + new Date(r.created_at).toLocaleString('uk-UA') + (r.paid_at ? ' · оплачено ' + new Date(r.paid_at).toLocaleString('uk-UA') : '') + '</div></div>' +
+          ' · ' + uah(r.amount) + ' · ' + new Date(r.created_at).toLocaleString('uk-UA') + (r.reminded_at ? ' · нагадування надіслано' : '') + (r.paid_at ? ' · оплачено ' + new Date(r.paid_at).toLocaleString('uk-UA') : '') + '</div></div>' +
       '<span class="badge" style="border:.5px solid ' + st[1] + ';color:' + st[1] + '">' + st[0] + '</span></div>' +
       (editable ? '<div style="margin-top:10px">' + VX_SECS.map(([k, label]) => {
         const x = S[k] || {};
@@ -701,7 +701,7 @@ async function loadCd(){
 }
 function renderCd(){
   const f = document.getElementById('cdF').value;
-  const list = cdAdm.filter(r => f === 'all' ? true : f === 'open' ? ['review', 'returned'].includes(r.status) : f === 'waitlist' ? r.status === 'waitlist' : CD_PAID.includes(r.status));
+  const list = cdAdm.filter(r => f === 'all' ? true : f === 'open' ? ['review', 'returned'].includes(r.status) : f === 'waitlist' ? ['waitlist', 'pending', 'declined', 'expired'].includes(r.status) : CD_PAID.includes(r.status));
   const open = cdAdm.filter(r => ['review', 'returned'].includes(r.status)).length;
   const bd = document.getElementById('cdBadge'); bd.textContent = open; bd.style.display = open ? '' : 'none';
   document.getElementById('cdTotal').textContent = '· оплачено ' + cdAdm.filter(r => CD_PAID.includes(r.status)).length;

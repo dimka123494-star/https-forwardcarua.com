@@ -185,6 +185,20 @@ async function notify(db: any, id: string, kind: string) {
   return { sent: 1 };
 }
 
+function wfpForm(o: { token: string; title: string; tier: string; amount: number; email: string; order_reference: string }) {
+  const orderDate = Math.floor(Date.now() / 1000), amount = Number(o.amount);
+  const productName = `${o.title}${o.tier === "pro" ? " (з перевіркою адвоката)" : ""}`;
+  const sig = hmac([MERCHANT, WFP_DOMAIN, o.order_reference, orderDate, amount, "UAH", productName, 1, amount].join(";"));
+  const base = Deno.env.get("SUPABASE_URL");
+  return {
+    token: o.token, action: "https://secure.wayforpay.com/pay", fields: {
+      merchantAccount: MERCHANT, merchantDomainName: WFP_DOMAIN, merchantSignature: sig, orderReference: o.order_reference, orderDate, amount, currency: "UAH",
+      productName: [productName], productPrice: [amount], productCount: [1], clientEmail: o.email, language: "UA",
+      returnUrl: `${base}/functions/v1/court-docs?ret=${o.token}`, serviceUrl: `${base}/functions/v1/court-docs`,
+    },
+  };
+}
+
 async function readBody(req: Request) {
   const ct = req.headers.get("content-type") ?? "";
   const t = await req.text();
@@ -270,17 +284,44 @@ Deno.serve(async (req) => {
           `${d.title} · ${tier} · ${amount} грн\n${email}`, `cdoc-wait-${token}`);
         return json({ waitlist: true, token });
       }
-      const orderDate = Math.floor(Date.now() / 1000);
-      const productName = `${d.title}${tier === "pro" ? " (з перевіркою адвоката)" : ""}`;
-      const sig = hmac([MERCHANT, WFP_DOMAIN, orderReference, orderDate, amount, "UAH", productName, 1, amount].join(";"));
-      const base = Deno.env.get("SUPABASE_URL");
-      return json({
-        token, action: "https://secure.wayforpay.com/pay", fields: {
-          merchantAccount: MERCHANT, merchantDomainName: WFP_DOMAIN, merchantSignature: sig, orderReference, orderDate, amount, currency: "UAH",
-          productName: [productName], productPrice: [amount], productCount: [1], clientEmail: email, language: "UA",
-          returnUrl: `${base}/functions/v1/court-docs?ret=${token}`, serviceUrl: `${base}/functions/v1/court-docs`,
-        },
-      });
+      return json(wfpForm({ token, title: d.title, tier, amount, email, order_reference: orderReference }));
+    }
+
+    // повторна оплата неоплаченого замовлення (з листа-нагадування або сторінки документа)
+    if (p.action === "repay") {
+      const { data: o } = await db.from("court_doc_orders").select("id, token, title, tier, amount, email, status").eq("token", String(p.t ?? "")).maybeSingle();
+      if (!o || !["pending", "declined", "expired", "waitlist"].includes(o.status)) return json({ error: "not_allowed" }, 400);
+      if ((await secret(db, "COURT_DOCS_PAY")) !== "on" || !MERCHANT || !SECRET) return json({ error: "pay_off" }, 409);
+      const order_reference = "cdoc-" + rnd(8);
+      await db.from("court_doc_orders").update({ order_reference, status: "pending" }).eq("id", o.id);
+      return json(wfpForm({ ...o, order_reference }));
+    }
+
+    // нагадування тим, хто склав документ, але не оплатив (pg_cron кожні 15 хв, з x-cron-secret)
+    if (p.action === "remind") {
+      const ok = (await db.rpc("cron_secret_ok", { p: req.headers.get("x-cron-secret") ?? "" })).data;
+      if (ok !== true) return json({ error: "forbidden" }, 403);
+      const now = Date.now();
+      const { data: pend } = await db.from("court_doc_orders").select("id, token, slug, title, tier, amount, email")
+        .in("status", ["pending", "declined", "expired"]).is("reminded_at", null)
+        .lt("created_at", new Date(now - 3600e3).toISOString()).gt("created_at", new Date(now - 24 * 3600e3).toISOString()).limit(30);
+      let sent = 0;
+      const seen = new Set<string>();
+      for (const o of pend ?? []) {
+        await db.from("court_doc_orders").update({ reminded_at: new Date().toISOString() }).eq("id", o.id);
+        const k = o.email + "|" + o.slug;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const { count } = await db.from("court_doc_orders").select("id", { count: "exact", head: true }).eq("email", o.email).eq("slug", o.slug).not("paid_at", "is", null);
+        if ((count ?? 0) > 0) continue;
+        const url = `${SITE}/dokument?t=${o.token}&utm_source=email&utm_medium=reminder`;
+        const pro = o.tier === "pro";
+        const okm = await mail(db, [o.email], `Ваш документ «${o.title}» чекає на оплату`,
+          wrap(`<p style="margin:0 0 12px">Добрий день!</p><p style="margin:0 0 16px">Ви склали документ <b>«${esc(o.title)}»</b> на advokat-poruch.com, але оплата не завершилась. Документ збережено — оплатіть, і ${pro ? "адвокат перевірить його протягом 24 годин" : "він одразу відкриється"}.</p>${btn(url, `Оплатити ${esc(o.amount)} грн і отримати документ`)}${pro ? `<p style="margin:0 0 16px;color:#43564F">Тариф «З гарантією»: якщо суд поверне документ через недоліки, виправимо безкоштовно.</p>` : ""}<p style="margin:0;color:#43564F">Не пройшла картка чи є питання? Просто дайте відповідь на цей лист або зателефонуйте: +380 96 700 9902.</p>`),
+          `Ви склали документ «${o.title}», але оплата не завершилась. Оплатити й отримати документ (${o.amount} грн): ${url}\nПитання — відповідайте на цей лист або +380 96 700 9902.`, `cdoc-remind-${o.id}`);
+        if (okm) sent++;
+      }
+      return json({ checked: (pend ?? []).length, sent });
     }
 
     if (p.action === "get") {
