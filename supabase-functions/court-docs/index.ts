@@ -200,11 +200,14 @@ function wfpForm(o: { token: string; title: string; tier: string; amount: number
 }
 
 async function readBody(req: Request) {
-  const ct = req.headers.get("content-type") ?? "";
-  const t = await req.text();
-  if (ct.includes("application/x-www-form-urlencoded")) return Object.fromEntries(new URLSearchParams(t));
-  try { const j = JSON.parse(t); if (j && typeof j === "object") return j; } catch (_) { /* WayForPay шле JSON як ключ форми */ }
-  try { return JSON.parse(Object.keys(Object.fromEntries(new URLSearchParams(t)))[0] ?? "{}"); } catch (_) { return {}; }
+  // WayForPay шле JSON із content-type x-www-form-urlencoded — тож спершу пробуємо JSON
+  const text = await req.text();
+  try { const j = JSON.parse(text); if (j && typeof j === "object") return j; } catch (_) { /* далі */ }
+  try { return JSON.parse(decodeURIComponent(text.replace(/\+/g, " "))); } catch (_) { /* далі */ }
+  const form = new URLSearchParams(text);
+  for (const [k, v] of form) { try { return JSON.parse(v ? k + "=" + v : k); } catch (_) { try { return JSON.parse(k); } catch (_) { /* */ } } }
+  const o = Object.fromEntries(form);
+  return o.merchantSignature || o.action ? o : {};
 }
 async function isAdmin(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
