@@ -718,6 +718,7 @@ function renderCd(){
       '</div><span class="badge" style="border:.5px solid ' + st[1] + ';color:' + st[1] + '">' + st[0] + '</span></div>' +
       '<details style="margin-top:8px"><summary class="text-sm" style="cursor:pointer">Відповіді анкети</summary><div class="text-sm" style="margin-top:6px;line-height:1.6">' + ans + '</div></details>' +
       (edit ? '<div class="field" style="margin-top:10px"><label class="label">Текст документа</label><textarea class="input" id="cd-src-' + r.id + '" style="min-height:320px;font-family:monospace;font-size:13px;line-height:1.45">' + esc(r.src) + '</textarea></div>' +
+        '<div class="field"><label class="label">Повідомлення клієнту (прийде в листі «Готово» і буде над документом)</label><textarea class="input" id="cd-cn-' + r.id + '" style="min-height:60px" placeholder="Напр.: у Word-версії заповніть дані у квадратних дужках — дату народження і РНОКПП відповідача">' + esc(r.client_note || '') + '</textarea></div>' +
         '<div class="field"><label class="label">Нотатка (бачите лише ви)</label><input class="input" id="cd-note-' + r.id + '" value="' + esc(r.admin_note || '') + '"></div>' : '') +
       '<div class="spread" style="gap:8px;flex-wrap:wrap;margin-top:10px">' +
         (edit ? '<select class="input" style="width:200px" id="cd-st-' + r.id + '">' + ['review', 'returned', 'done', 'cancelled'].map(k => '<option value="' + k + '"' + (r.status === k ? ' selected' : '') + '>' + CD_ST[k][0] + '</option>').join('') + '</select>' : '<span></span>') +
@@ -736,7 +737,7 @@ async function saveCd(id){
   if (status === 'done' && r.status !== 'done' && !confirm('Позначити готовим? Клієнт отримає лист з посиланням на документ.')) return;
   try{
     const sb = await sbReady();
-    const { error } = await sb.from('court_doc_orders').update({ src, status, admin_note: document.getElementById('cd-note-' + id).value.trim() || null }).eq('id', id);
+    const { error } = await sb.from('court_doc_orders').update({ src, status, client_note: document.getElementById('cd-cn-' + id).value.trim() || null, admin_note: document.getElementById('cd-note-' + id).value.trim() || null }).eq('id', id);
     if (error) throw error;
     await loadCd(); showToast(status === 'done' && r.status !== 'done' ? 'Готово — лист клієнту надіслано' : 'Збережено');
   }catch(e){ showToast('Не вдалося зберегти: ' + (e.message || e), 'error'); }

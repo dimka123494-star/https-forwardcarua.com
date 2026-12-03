@@ -175,8 +175,8 @@ async function notify(db: any, id: string, kind: string) {
     }
   } else if (kind === "done") {
     await mail(db, [o.email], `Адвокат перевірив документ: ${o.title}`,
-      wrap(`<p style="margin:0 0 12px">Добрий день!</p><p style="margin:0 0 16px">Адвокат перевірив і доопрацював документ «${esc(o.title)}». Він готовий до подання до суду.</p>${btn(url, "Відкрити документ")}<p style="margin:0;color:#43564F">На сторінці документа — інструкція, як подати через «Електронний суд». Якщо суд поверне документ через недоліки, виправимо безкоштовно.</p>`),
-      `Адвокат перевірив документ «${o.title}»: ${url}`, `cdoc-done-${o.id}-${o.reviewed_at ?? ""}`);
+      wrap(`<p style="margin:0 0 12px">Добрий день!</p><p style="margin:0 0 16px">Адвокат перевірив і доопрацював документ «${esc(o.title)}». Він готовий до подання до суду.</p>${o.client_note ? `<p style="margin:0 0 16px;padding:12px 14px;background:#FFF7E6;border-left:3px solid #8A5A12"><b>Від адвоката:</b><br>${esc(o.client_note).replace(/\n/g, "<br>")}</p>` : ""}${btn(url, "Відкрити документ")}<p style="margin:0;color:#43564F">На сторінці документа — інструкція, як подати через «Електронний суд». Якщо суд поверне документ через недоліки, виправимо безкоштовно.</p>`),
+      `Адвокат перевірив документ «${o.title}»: ${url}${o.client_note ? "\n\nВід адвоката: " + o.client_note : ""}`, `cdoc-done-${o.id}-${o.reviewed_at ?? ""}`);
   } else {
     await mail(db, ADMIN_TO, `↩️ Суд повернув документ (гарантія): ${o.title}`,
       wrap(`<p style="margin:0 0 12px">Клієнт повідомив, що суд повернув документ.</p><p style="margin:0 0 16px">${esc(o.title)}<br>${esc(o.answers?.p_name)} · ${esc(o.email)}${o.phone ? " · " + esc(o.phone) : ""}<br>Коментар: ${esc(o.return_note)}</p><p><a href="https://forwardcarua.com/admin#cdocs">Відкрити в адмінці</a></p>`),
@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
   // ---- WayForPay ----
   if (p.merchantSignature && p.orderReference) {
     const base = [p.merchantAccount, p.orderReference, p.amount, p.currency, p.authCode, p.cardPan, p.transactionStatus, p.reasonCode].join(";");
-    if (!SECRET || hmac(base) !== p.merchantSignature) return new Response("bad signature", { status: 400 });
+    if (!SECRET || hmac(base) !== p.merchantSignature) { console.error("bad signature", p.orderReference); return new Response("bad signature", { status: 400 }); }
     const { data: o } = await db.from("court_doc_orders").select("*").eq("order_reference", p.orderReference).maybeSingle();
     if (o && ["pending", "declined", "expired"].includes(o.status)) {
       const ok = p.transactionStatus === "Approved" && Number(p.amount) >= Number(o.amount);
@@ -330,11 +330,11 @@ Deno.serve(async (req) => {
     if (p.action === "get") {
       const t = String(p.t ?? "");
       if (t.length < 20) return json({ error: "not_found" }, 404);
-      const { data: o } = await db.from("court_doc_orders").select("slug, title, tier, amount, status, created_at, paid_at, reviewed_at, returned_at, src").eq("token", t).maybeSingle();
+      const { data: o } = await db.from("court_doc_orders").select("slug, title, tier, amount, status, created_at, paid_at, reviewed_at, returned_at, client_note, src").eq("token", t).maybeSingle();
       if (!o) return json({ error: "not_found" }, 404);
       const open = (o.tier === "basic" && ["ready", "test"].includes(o.status)) || (o.tier === "pro" && ["done", "returned"].includes(o.status));
-      const { src, ...meta } = o;
-      return json({ ...meta, blocks: open ? blocks(src) : null });
+      const { src, client_note, ...meta } = o;
+      return json({ ...meta, client_note: open ? client_note : null, blocks: open ? blocks(src) : null });
     }
 
     if (p.action === "returned") {
@@ -354,6 +354,7 @@ Deno.serve(async (req) => {
       await notify(db, o.id, "paid");
       return json({ ok: true });
     }
+    console.error("bad_action", JSON.stringify(p).slice(0, 300));
     return json({ error: "bad_action" }, 400);
   } catch (e) {
     console.error(e);
