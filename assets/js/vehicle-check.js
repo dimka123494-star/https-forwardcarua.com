@@ -30,24 +30,55 @@ const VehicleCheck = (() => {
       ? '<a class="vc-photo vc-real vc-real-locked" data-done="1" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><img src="' + esc(src) + '" alt="" loading="lazy"><span><i class="ti ti-lock"></i>Справжнє фото з оголошення — у повному звіті</span></a>'
       : '<figure class="vc-photo vc-real" data-done="1"><img src="' + esc(src) + '" alt="" loading="lazy"><figcaption>Фото з оголошення AUTO.RIA' + (ad && ad.added ? ' від ' + date(String(ad.added).slice(0, 10)) : '') + '</figcaption></figure>';
   }
-  const photoSlot = v => v && v.brand ? '<figure class="vc-photo" data-b="' + esc(v.brand) + '" data-m="' + esc(String(v.model || '').split(/[\s\-]/)[0]) + '"></figure>' : '';
+  const photoSlot = v => v && v.brand ? '<figure class="vc-photo" data-b="' + esc(v.brand) + '" data-m="' + esc(String(v.model || '').split(/[\s\-]/)[0]) + '" data-mf="' + esc(String(v.model || '').slice(0, 40)) + '" data-y="' + esc(String(v.year || '').slice(0, 4)) + '"></figure>' : '';
+  // Роки виробництва з інфобоксу статті Вікіпедії («production = 1995–2002», «2017–present»)
+  function prodRange(wikitext){
+    // значення може тягнутися кількома рядками ({{ubl | … | …}}) — беремо до наступного параметра інфобоксу
+    const re = f => new RegExp('\\|\\s*(' + f + ')\\s*=([\\s\\S]*?)(?=\\n\\s*\\|\\s*[a-z_а-яіїє ]+\\s*=|\\n\\}\\})', 'i');
+    const m = re('production|виробництво|роки виробництва').exec(wikitext || '') || re('model_years|model years').exec(wikitext || '');
+    if (!m) return null;
+    const t = m[2].replace(/<ref[\s\S]*?(<\/ref>|\/>)/gi, '').replace(/\{\{[^{}]*\}\}/g, x => x.replace(/[^0-9\s–\-a-zA-Zа-яіїє]/gi, ' '));
+    const ys = (t.match(/\b(19[3-9]\d|20[0-4]\d)\b/g) || []).map(Number);
+    if (!ys.length) return null;
+    const open = /present|теперішн|донині|по т\.\s*ч|наш час/i.test(t) || /[–\-]\s*$/.test(t.trim());
+    return [Math.min(...ys), open ? new Date().getFullYear() : Math.max(...ys)];
+  }
   function loadPhotos(root){
     (root || document).querySelectorAll('.vc-photo:not([data-done])').forEach(async f => {
       f.dataset.done = '1';
-      const b = f.dataset.b || '', m = f.dataset.m || '';
+      const b = f.dataset.b || '', m = f.dataset.m || '', mf = f.dataset.mf || m, y = Number(f.dataset.y) || 0;
       const cyr = /[А-ЯІЇЄ]/i.test(b), host = cyr ? 'uk' : 'en';
       const brandWord = b.split(/[\s\-]/)[0].toLowerCase();
-      const key = 'vcPh:' + b + '|' + m;
+      // ключ моделі в назві статті: «E 280» у Mercedes → «e-class», інакше перше слово моделі
+      let mk = m.toLowerCase();
+      if (/^mercedes/i.test(b) && /^[a-z]{1,3}$/i.test(m)) mk = m.toLowerCase() + '-class';
+      const key = 'vcPh2:' + b + '|' + mf + '|' + y;
       try{ const c = sessionStorage.getItem(key); if (c){ show(f, JSON.parse(c)); return; } }catch(e){}
       try{
-        const q = encodeURIComponent((b.charAt(0) + b.slice(1).toLowerCase()) + (m ? ' ' + m : ''));
-        const res = await fetch('https://' + host + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=0&gsrlimit=6&gsrsearch=' + q +
-          '&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=640&pilicense=free');
+        const q = encodeURIComponent((b.charAt(0) + b.slice(1).toLowerCase()) + (mf ? ' ' + mf : '') + (y ? ' ' + y : ''));
+        const res = await fetch('https://' + host + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=0&gsrlimit=10&gsrsearch=' + q +
+          '&prop=pageimages|info|revisions&rvprop=content&rvslots=main&rvsection=0&inprop=url&piprop=thumbnail&pithumbsize=640&pilicense=free');
         const d = await res.json();
-        const pages = Object.values((d.query && d.query.pages) || {}).sort((x, y) => x.index - y.index);
-        const hit = pages.find(pg => pg.thumbnail && pg.title.toLowerCase().includes(brandWord) && (!m || pg.title.toLowerCase().includes(m.toLowerCase().slice(0, 2))))
-          || pages.find(pg => pg.thumbnail && pg.title.toLowerCase().includes(brandWord));
-        const val = hit ? { src: hit.thumbnail.source, url: hit.fullurl, title: hit.title } : null;
+        const pages = Object.values((d.query && d.query.pages) || {}).sort((x, z) => x.index - z.index);
+        const nowY = new Date().getFullYear();
+        let best = null, gens = 0;
+        for (const pg of pages){
+          const tl = pg.title.toLowerCase();
+          if (!pg.thumbnail || !tl.includes(brandWord) || /engine|двигун|list of|список/i.test(tl)) continue;
+          if (mk && !tl.includes(mk) && !tl.includes(mk.replace(/-/g, ' '))) continue;
+          const rv = pg.revisions && pg.revisions[0];
+          const wt = rv ? ((rv.slots && rv.slots.main && (rv.slots.main['*'] || rv.slots.main.content)) || rv['*'] || '') : '';
+          const r = prodRange(wt);
+          if (/\(|mk\s?\d|generation|покоління/i.test(tl)) gens++;
+          if (!y){ if (!best) best = { pg, span: 99 }; continue; }
+          if (!r || y < r[0] - 1 || y > r[1] + 1) continue;
+          const span = r[1] - r[0];
+          if (!best || span < best.span) best = { pg, span };
+        }
+        // загальна стаття про модель за 15+ років показує найновіше покоління: якщо у моделі є окремі статті про покоління,
+        // а потрібного серед них не знайшли, — для старого авто краще без фото, ніж із чужим поколінням
+        if (best && y && best.span > 15 && y < nowY - 6 && gens > 0) best = null;
+        const val = best ? { src: best.pg.thumbnail.source, url: best.pg.fullurl, title: best.pg.title } : null;
         try{ sessionStorage.setItem(key, JSON.stringify(val)); }catch(e){}
         show(f, val);
       }catch(e){ f.remove(); }
