@@ -1367,11 +1367,14 @@ function setCkPeriod(p){ ckPeriod = p; try { localStorage.setItem('ckPeriod', p)
 function ckFrom(p){
   const now = new Date();
   if (p === 'd30') return now.getTime() - 30 * 864e5;
-  const k = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Kyiv' })), off = now.getTime() - k.getTime();
-  k.setHours(0, 0, 0, 0);
-  if (p === 'week') k.setDate(k.getDate() - ((k.getDay() + 6) % 7));
-  if (p === 'month') k.setDate(1);
-  return k.getTime() + off;
+  // київська дата через formatToParts — Safari не розбирає рядок toLocaleString у new Date()
+  const g = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Kyiv', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
+    .formatToParts(now).forEach(x => { g[x.type] = +x.value; });
+  const kyivAsUtc = Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute, g.second), off = kyivAsUtc - Math.floor(now.getTime() / 1000) * 1000;
+  const d = new Date(Date.UTC(g.year, g.month - 1, g.day));
+  if (p === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  if (p === 'month') d.setUTCDate(1);
+  return d.getTime() - off;
 }
 function renderCkStats(){
   const from = ckFrom(ckPeriod), lbl = { day: 'сьогодні', week: 'за тиждень', month: 'за місяць', d30: 'за 30 днів' }[ckPeriod];
