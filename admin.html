@@ -641,6 +641,7 @@ let vxAdm = [];
 const VX_ST = { pending: ['Не оплачено', 'var(--text-3)'], paid: ['Нова', 'var(--green)'], in_progress: ['В роботі', 'var(--amber)'], done: ['Готово', 'var(--blue)'], cancelled: ['Скасовано', 'var(--red)'] };
 const VX_SECS = [['restrictions', 'Обмеження'], ['drorm', 'ДРОРМ'], ['fines', 'Штрафи'], ['enforcement', 'Виконавчі провадження'], ['encumbrances', 'Обтяження'], ['conclusion', 'Висновок']];
 async function loadVx(){
+  await syncServerTime();
   const sb = await sbReady();
   const { data, error } = await sb.from('vehicle_expert_orders').select('*').order('created_at', { ascending: false }).limit(1000);
   if (error) throw error;
@@ -697,6 +698,7 @@ let cdAdm = [];
 const CD_ST = { waitlist: ['Без оплати', 'var(--text-3)'], pending: ['Не оплачено', 'var(--text-3)'], ready: ['Шаблон видано', 'var(--blue)'], review: ['На перевірку', 'var(--green)'], done: ['Готово', 'var(--blue)'], returned: ['Суд повернув', 'var(--red)'], cancelled: ['Скасовано', 'var(--red)'], declined: ['Відхилено', 'var(--text-3)'] };
 const CD_PAID = ['ready', 'review', 'done', 'returned'];
 async function loadCd(){
+  await syncServerTime();
   const sb = await sbReady();
   const { data, error } = await sb.from('court_doc_orders').select('*').order('created_at', { ascending: false }).limit(1000);
   if (error) throw error;
@@ -1094,7 +1096,7 @@ async function saveConsult(id){
 }
 
 function renderDash(){
-  const now = Date.now();
+  const now = serverNow();
   const br = brokers.filter(b => b.kind !== 'carrier'), cr = brokers.filter(b => b.kind === 'carrier');
   const active = br.filter(b => b.is_active !== false);
   document.getElementById('kBrokers').textContent = br.length;
@@ -1371,7 +1373,7 @@ function kyivParts(t){
 }
 // початок дня / тижня (з понеділка) / місяця / року за київським часом
 function perFrom(p){
-  const now = Date.now();
+  const now = serverNow();
   if (p === 'd30') return now - 30 * 864e5;
   const g = kyivParts(now), off = Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute, g.second) - Math.floor(now / 1000) * 1000;
   const d = new Date(Date.UTC(g.year, g.month - 1, g.day));
@@ -1390,11 +1392,11 @@ function renderPer(id, items, opts){
   const per = PER.find(x => x[0] === p) || PER[0], from = perFrom(p), m = D.items.filter(r => r.t >= from), o = D.opts;
   const tile = (v, l, c) => '<div class="stat"><div class="stat-val" style="color:' + c + '">' + v + '</div><div class="stat-label">' + l + '</div></div>';
   // розбивка за місяцями вибраного року
-  const years = [...new Set(D.items.map(r => kyivParts(r.t).year))].sort((a, b) => b - a), cy = kyivParts(Date.now()).year;
+  const years = [...new Set(D.items.map(r => kyivParts(r.t).year))].sort((a, b) => b - a), cy = kyivParts(serverNow()).year;
   if (!years.includes(cy)) years.unshift(cy);
   const y = D.year || cy, byM = MONTHS.map(() => ({ n: 0, s: 0, c: 0 }));
   D.items.forEach(r => { const g = kyivParts(r.t); if (g.year === y) { const b = byM[g.month - 1]; b.n++; b.s += r.amt; if (r.card) b.c++; } });
-  const last = y === cy ? kyivParts(Date.now()).month : 12, tot = byM.reduce((a, b) => ({ n: a.n + b.n, s: a.s + b.s, c: a.c + b.c }), { n: 0, s: 0, c: 0 });
+  const last = y === cy ? kyivParts(serverNow()).month : 12, tot = byM.reduce((a, b) => ({ n: a.n + b.n, s: a.s + b.s, c: a.c + b.c }), { n: 0, s: 0, c: 0 });
   const row = (name, b, bold) => '<tr' + (bold ? ' style="font-weight:700"' : '') + '><td>' + name + '</td><td style="text-align:right">' + b.n + '</td>' + (o.card ? '<td style="text-align:right">' + b.c + '</td>' : '') + '<td style="text-align:right">' + uah(b.s) + '</td></tr>';
   el.innerHTML =
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.75rem">' + PER.map(x => '<button class="btn ' + (x[0] === p ? 'btn-primary' : 'btn-ghost') + ' btn-sm" onclick="setPer(\'' + id + '\',\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>' +
@@ -1407,6 +1409,7 @@ function renderPer(id, items, opts){
 }
 
 async function loadChecks(){
+  await syncServerTime();
   loadCarPhotos().catch(e => console.error(e));
   const sb = await sbReady();
   const [a, b, va, vb] = await Promise.all([

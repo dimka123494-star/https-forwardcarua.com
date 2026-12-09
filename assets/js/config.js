@@ -156,9 +156,20 @@ function plural(n, one, few, many){
   if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
   return many;
 }
+// Час сервера: годинник на комп'ютері може бути збитий (неправильний часовий пояс тощо).
+// Беремо заголовок Date з відповіді нашого сайту й рахуємо поправку; serverNow() — «зараз» без похибки годинника.
+let __srvOff = 0, __srvSync = null;
+function syncServerTime(){
+  if (!__srvSync) __srvSync = fetch('/robots.txt', { method: 'HEAD', cache: 'no-store' }).then(r => {
+    const d = Date.parse(r.headers.get('date') || ''); if (d) { const off = d + 500 - Date.now(); if (Math.abs(off) > 60e3) __srvOff = off; }
+  }).catch(() => {});
+  return __srvSync;
+}
+function serverNow(){ return Date.now() + __srvOff; }
+syncServerTime();
 function timeAgo(iso){
   if (!iso) return '';
-  const d = (Date.now() - new Date(iso)) / 1000;
+  const d = (serverNow() - new Date(iso)) / 1000;
   if (d < 60)    return 'щойно';
   if (d < 3600)  return Math.floor(d/60) + ' хв тому';
   if (d < 86400) return Math.floor(d/3600) + ' год тому';
