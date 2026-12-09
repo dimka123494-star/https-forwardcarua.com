@@ -1373,6 +1373,14 @@ async function loadChecks(){
     ...(vb.data || []).map(o => ({ veh: true, at: o.created_at, code: o.q, rep: o.report, who: o.email, whoSub: 'без кабінету', kind: '',
       pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token }))
   ].sort((x, y) => new Date(y.at) - new Date(x.at));
+  // кілька неоплачених спроб однієї людини на той самий об'єкт (в межах 3 год) — один рядок
+  for (let i = rows.length - 1; i > 0; i--) {
+    const r = rows[i], p = rows[i - 1];
+    if (!r.ok && !p.ok && r.token && p.token && r.who === p.who && r.code === p.code && !!r.veh === !!p.veh && new Date(p.at) - new Date(r.at) < 3 * 36e5) {
+      p.tries = (p.tries || 1) + (r.tries || 1); rows.splice(i, 1);
+    }
+  }
+  rows.forEach(r => { if (r.tries) r.pay = 'Картка · ' + r.tries + ' спроб' + (r.tries < 5 ? 'и' : '') + ', не оплачено'; });
   const now = Date.now(), m30 = rows.filter(r => now - new Date(r.at) < 30 * 864e5);
   document.getElementById('ckTotal').textContent = '(' + rows.filter(r => r.ok).length + ')';
   document.getElementById('ckStats').innerHTML =
