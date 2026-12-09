@@ -357,6 +357,7 @@
         </select>
       </div>
       <p class="hint" style="margin:0 0 1rem">Клієнт оплатив 500 грн. Перевірте авто за VIN, заповніть розділи довідки (без персональних даних) і збережіть зі статусом «Готово» — клієнт отримає лист з посиланням на довідку.</p>
+      <div id="vxStats" style="margin-bottom:1.25rem"></div>
       <div id="vxList"></div>
     </section>
     <section class="cab-pane" id="pane-cdocs">
@@ -367,6 +368,7 @@
         </select>
       </div>
       <p class="hint" style="margin:0 0 1rem">Конструктор advokat-poruch.com/dokumenty. «З гарантією»: перевірте текст, виправте (рядки: <code>^</code> шапка праворуч, <code>#</code> заголовок, <code>-</code> пункт, порожній рядок — новий абзац) і збережіть зі статусом «Готово» — клієнт отримає лист. «Суд повернув» — гарантія: виправте й знову «Готово».</p>
+      <div id="cdStats" style="margin-bottom:1.25rem"></div>
       <div id="cdList"></div>
     </section>
     <section class="cab-pane" id="pane-checks">
@@ -376,13 +378,7 @@
       </div>
       <div class="card" id="mkCard" style="margin-bottom:1.25rem;display:none"></div>
       <div class="card" id="phMod" style="margin-bottom:1.25rem;display:none"></div>
-      <div id="ckPeriod" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.75rem">
-        <button class="btn btn-ghost btn-sm" data-p="day" onclick="setCkPeriod('day')">Сьогодні</button>
-        <button class="btn btn-ghost btn-sm" data-p="week" onclick="setCkPeriod('week')">Цей тиждень</button>
-        <button class="btn btn-ghost btn-sm" data-p="month" onclick="setCkPeriod('month')">Цей місяць</button>
-        <button class="btn btn-ghost btn-sm" data-p="d30" onclick="setCkPeriod('d30')">30 днів</button>
-      </div>
-      <div class="stat-grid" id="ckStats" style="margin-bottom:1.25rem"></div>
+      <div id="ckStats" style="margin-bottom:1.25rem"></div>
       <div class="table-wrap table-scroll"><table>
         <thead><tr><th>Компанія</th><th>Хто замовив</th><th>Оплата</th><th>Результат</th><th>Коли</th></tr></thead>
         <tbody id="ckTable"><tr><td colspan="5" class="text-sm text-muted">Завантаження…</td></tr></tbody></table></div>
@@ -646,9 +642,10 @@ const VX_ST = { pending: ['Не оплачено', 'var(--text-3)'], paid: ['Н�
 const VX_SECS = [['restrictions', 'Обмеження'], ['drorm', 'ДРОРМ'], ['fines', 'Штрафи'], ['enforcement', 'Виконавчі провадження'], ['encumbrances', 'Обтяження'], ['conclusion', 'Висновок']];
 async function loadVx(){
   const sb = await sbReady();
-  const { data, error } = await sb.from('vehicle_expert_orders').select('*').order('created_at', { ascending: false }).limit(300);
+  const { data, error } = await sb.from('vehicle_expert_orders').select('*').order('created_at', { ascending: false }).limit(1000);
   if (error) throw error;
   vxAdm = data || []; renderVx();
+  renderPer('vxStats', vxAdm.filter(r => r.paid_at && r.status !== 'cancelled').map(r => ({ t: new Date(r.paid_at).getTime(), amt: Number(r.amount) || 0 })), { noun: 'Перевірок' });
 }
 function renderVx(){
   const f = document.getElementById('vxF').value, paidSt = ['paid', 'in_progress', 'done', 'cancelled'];
@@ -701,9 +698,10 @@ const CD_ST = { waitlist: ['Без оплати', 'var(--text-3)'], pending: ['�
 const CD_PAID = ['ready', 'review', 'done', 'returned'];
 async function loadCd(){
   const sb = await sbReady();
-  const { data, error } = await sb.from('court_doc_orders').select('*').order('created_at', { ascending: false }).limit(300);
+  const { data, error } = await sb.from('court_doc_orders').select('*').order('created_at', { ascending: false }).limit(1000);
   if (error) throw error;
   cdAdm = data || []; renderCd();
+  renderPer('cdStats', cdAdm.filter(r => CD_PAID.includes(r.status)).map(r => ({ t: new Date(r.paid_at || r.created_at).getTime(), amt: Number(r.amount) || 0 })), { noun: 'Документів' });
 }
 function renderCd(){
   const f = document.getElementById('cdF').value;
@@ -1361,29 +1359,51 @@ async function modCarPhoto(id, approve){
   }catch(e){ if (el) el.style.opacity = ''; alert('Не вдалося: ' + e.message); }
 }
 
-let ckRows = [], ckPeriod = (() => { try { return localStorage.getItem('ckPeriod') || 'day'; } catch (e) { return 'day'; } })();
-function setCkPeriod(p){ ckPeriod = p; try { localStorage.setItem('ckPeriod', p); } catch (e) {} renderCkStats(); }
-// початок дня / тижня (з понеділка) / місяця за київським часом
-function ckFrom(p){
-  const now = new Date();
-  if (p === 'd30') return now.getTime() - 30 * 864e5;
-  // київська дата через formatToParts — Safari не розбирає рядок toLocaleString у new Date()
+/* ---------- Періоди й розбивка за місяцями (київський час) ---------- */
+// items: [{ t: мс часу оплати, amt: грн, card?: bool }] — лише оплачені
+const PER = [['day', 'Сьогодні', 'сьогодні'], ['week', 'Цей тиждень', 'за тиждень'], ['month', 'Цей місяць', 'за місяць'], ['year', 'Цей рік', 'за рік'], ['d30', '30 днів', 'за 30 днів']];
+const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+const perState = {}, perData = {};
+function kyivParts(t){
   const g = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Kyiv', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
-    .formatToParts(now).forEach(x => { g[x.type] = +x.value; });
-  const kyivAsUtc = Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute, g.second), off = kyivAsUtc - Math.floor(now.getTime() / 1000) * 1000;
+    .formatToParts(new Date(t)).forEach(x => { g[x.type] = +x.value; });
+  return g;
+}
+// початок дня / тижня (з понеділка) / місяця / року за київським часом
+function perFrom(p){
+  const now = Date.now();
+  if (p === 'd30') return now - 30 * 864e5;
+  const g = kyivParts(now), off = Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute, g.second) - Math.floor(now / 1000) * 1000;
   const d = new Date(Date.UTC(g.year, g.month - 1, g.day));
   if (p === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   if (p === 'month') d.setUTCDate(1);
+  if (p === 'year') { d.setUTCMonth(0); d.setUTCDate(1); }
   return d.getTime() - off;
 }
-function renderCkStats(){
-  const from = ckFrom(ckPeriod), lbl = { day: 'сьогодні', week: 'за тиждень', month: 'за місяць', d30: 'за 30 днів' }[ckPeriod];
-  document.querySelectorAll('#ckPeriod button').forEach(b => { const on = b.dataset.p === ckPeriod; b.classList.toggle('btn-primary', on); b.classList.toggle('btn-ghost', !on); });
-  const m = ckRows.filter(r => r.ok && new Date(r.pt || r.at).getTime() >= from);
-  document.getElementById('ckStats').innerHTML =
-    '<div class="stat"><div class="stat-val" style="color:var(--green)">' + uah(m.reduce((s, r) => s + r.paid, 0)) + '</div><div class="stat-label">Виручка ' + lbl + '</div></div>' +
-    '<div class="stat"><div class="stat-val" style="color:var(--blue)">' + m.length + '</div><div class="stat-label">Перевірок ' + lbl + '</div></div>' +
-    '<div class="stat"><div class="stat-val" style="color:var(--amber)">' + m.filter(r => r.token).length + '</div><div class="stat-label">З них карткою (без кабінету)</div></div>';
+function setPer(id, p){ perState[id] = p; try { localStorage.setItem('per_' + id, p); } catch (e) {} renderPer(id); }
+function setPerYear(id, y){ perData[id].year = +y; renderPer(id); }
+// opts: { noun: 'Перевірок', card: true }
+function renderPer(id, items, opts){
+  if (items) perData[id] = Object.assign(perData[id] || {}, { items, opts: opts || {} });
+  const D = perData[id], el = document.getElementById(id); if (!D || !el) return;
+  let p = perState[id]; if (!p) { try { p = localStorage.getItem('per_' + id); } catch (e) {} p = perState[id] = p || 'day'; }
+  const per = PER.find(x => x[0] === p) || PER[0], from = perFrom(p), m = D.items.filter(r => r.t >= from), o = D.opts;
+  const tile = (v, l, c) => '<div class="stat"><div class="stat-val" style="color:' + c + '">' + v + '</div><div class="stat-label">' + l + '</div></div>';
+  // розбивка за місяцями вибраного року
+  const years = [...new Set(D.items.map(r => kyivParts(r.t).year))].sort((a, b) => b - a), cy = kyivParts(Date.now()).year;
+  if (!years.includes(cy)) years.unshift(cy);
+  const y = D.year || cy, byM = MONTHS.map(() => ({ n: 0, s: 0, c: 0 }));
+  D.items.forEach(r => { const g = kyivParts(r.t); if (g.year === y) { const b = byM[g.month - 1]; b.n++; b.s += r.amt; if (r.card) b.c++; } });
+  const last = y === cy ? kyivParts(Date.now()).month : 12, tot = byM.reduce((a, b) => ({ n: a.n + b.n, s: a.s + b.s, c: a.c + b.c }), { n: 0, s: 0, c: 0 });
+  const row = (name, b, bold) => '<tr' + (bold ? ' style="font-weight:700"' : '') + '><td>' + name + '</td><td style="text-align:right">' + b.n + '</td>' + (o.card ? '<td style="text-align:right">' + b.c + '</td>' : '') + '<td style="text-align:right">' + uah(b.s) + '</td></tr>';
+  el.innerHTML =
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.75rem">' + PER.map(x => '<button class="btn ' + (x[0] === p ? 'btn-primary' : 'btn-ghost') + ' btn-sm" onclick="setPer(\'' + id + '\',\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>' +
+    '<div class="stat-grid">' + tile(uah(m.reduce((a, r) => a + r.amt, 0)), 'Виручка ' + per[2], 'var(--green)') + tile(m.length, (o.noun || 'Оплат') + ' ' + per[2], 'var(--blue)') +
+      (o.card ? tile(m.filter(r => r.card).length, 'З них карткою (без кабінету)', 'var(--amber)') : '') + '</div>' +
+    '<details style="margin-top:.75rem"' + (D.open ? ' open' : '') + ' ontoggle="perData[\'' + id + '\'].open=this.open"><summary class="text-sm" style="cursor:pointer;font-weight:600">Розбивка за місяцями</summary>' +
+      '<div style="margin:.6rem 0"><select class="input" style="width:120px;padding:4px 8px" onchange="setPerYear(\'' + id + '\',this.value)">' + years.map(v => '<option' + (v === y ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Місяць</th><th style="text-align:right">' + (o.noun || 'Оплат') + '</th>' + (o.card ? '<th style="text-align:right">Карткою</th>' : '') + '<th style="text-align:right">Виручка</th></tr></thead><tbody>' +
+      byM.map((b, i) => [b, i]).slice(Math.max(0, Math.min(last - 1, byM.findIndex(b => b.n))), last).map(([b, i]) => row(MONTHS[i], b)).reverse().join('') + row('Разом за ' + y, tot, true) + '</tbody></table></div></details>';
 }
 
 async function loadChecks(){
@@ -1412,9 +1432,19 @@ async function loadChecks(){
     }
   }
   rows.forEach(r => { if (r.tries) r.pay = 'Картка · ' + r.tries + ' спроб' + (r.tries < 5 ? 'и' : '') + ', не оплачено'; });
-  ckRows = rows;
   document.getElementById('ckTotal').textContent = '(' + rows.filter(r => r.ok).length + ')';
-  renderCkStats();
+  // для підсумків — окремі легкі запити (лише час і сума), щоб таблиця з лімітом 300 рядків не обрізала рік
+  const [sa, sb2, sc, sd] = await Promise.all([
+    sb.from('company_checks').select('created_at, price').limit(20000),
+    sb.from('check_orders').select('created_at, paid_at, amount').eq('status', 'paid').limit(20000),
+    sb.from('vehicle_checks').select('created_at, price').limit(20000),
+    sb.from('vehicle_orders').select('created_at, paid_at, amount').eq('status', 'paid').limit(20000)]);
+  const T = x => new Date(x).getTime();
+  renderPer('ckStats', [
+    ...(sa.data || []).map(c => ({ t: T(c.created_at), amt: Number(c.price) || 0 })),
+    ...(sb2.data || []).map(o => ({ t: T(o.paid_at || o.created_at), amt: Number(o.amount) || 0, card: true })),
+    ...(sc.data || []).map(c => ({ t: T(c.created_at), amt: Number(c.price) || 0 })),
+    ...(sd.data || []).map(o => ({ t: T(o.paid_at || o.created_at), amt: Number(o.amount) || 0, card: true }))], { noun: 'Перевірок', card: true });
   const vflags = r => !r ? '<span class="text-muted">звіт ще не відкрито</span>' : [r.wanted && r.wanted.found ? '<span style="color:var(--red)">у розшуку</span>' : 'не в розшуку', 'власників змінювалось: ' + (r.owner_changes ?? '—')].join(' · ');
   const flags = r => !r ? '<span class="text-muted">звіт ще не відкрито</span>' : [r.erb ? '<span style="color:var(--red)">боржник · ' + r.erb.n + ' ВП</span>' : 'не боржник',
     (r.bankrupt || []).length ? '<span style="color:var(--red)">банкрутство</span>' : 'без банкрутства', r.courts && r.courts.n ? 'суди: ' + r.courts.n : 'без судів'].join(' · ');
