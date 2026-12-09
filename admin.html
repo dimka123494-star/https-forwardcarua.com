@@ -376,6 +376,12 @@
       </div>
       <div class="card" id="mkCard" style="margin-bottom:1.25rem;display:none"></div>
       <div class="card" id="phMod" style="margin-bottom:1.25rem;display:none"></div>
+      <div id="ckPeriod" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.75rem">
+        <button class="btn btn-ghost btn-sm" data-p="day" onclick="setCkPeriod('day')">Сьогодні</button>
+        <button class="btn btn-ghost btn-sm" data-p="week" onclick="setCkPeriod('week')">Цей тиждень</button>
+        <button class="btn btn-ghost btn-sm" data-p="month" onclick="setCkPeriod('month')">Цей місяць</button>
+        <button class="btn btn-ghost btn-sm" data-p="d30" onclick="setCkPeriod('d30')">30 днів</button>
+      </div>
       <div class="stat-grid" id="ckStats" style="margin-bottom:1.25rem"></div>
       <div class="table-wrap table-scroll"><table>
         <thead><tr><th>Компанія</th><th>Хто замовив</th><th>Оплата</th><th>Результат</th><th>Коли</th></tr></thead>
@@ -1355,6 +1361,28 @@ async function modCarPhoto(id, approve){
   }catch(e){ if (el) el.style.opacity = ''; alert('Не вдалося: ' + e.message); }
 }
 
+let ckRows = [], ckPeriod = (() => { try { return localStorage.getItem('ckPeriod') || 'day'; } catch (e) { return 'day'; } })();
+function setCkPeriod(p){ ckPeriod = p; try { localStorage.setItem('ckPeriod', p); } catch (e) {} renderCkStats(); }
+// початок дня / тижня (з понеділка) / місяця за київським часом
+function ckFrom(p){
+  const now = new Date();
+  if (p === 'd30') return now.getTime() - 30 * 864e5;
+  const k = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Kyiv' })), off = now.getTime() - k.getTime();
+  k.setHours(0, 0, 0, 0);
+  if (p === 'week') k.setDate(k.getDate() - ((k.getDay() + 6) % 7));
+  if (p === 'month') k.setDate(1);
+  return k.getTime() + off;
+}
+function renderCkStats(){
+  const from = ckFrom(ckPeriod), lbl = { day: 'сьогодні', week: 'за тиждень', month: 'за місяць', d30: 'за 30 днів' }[ckPeriod];
+  document.querySelectorAll('#ckPeriod button').forEach(b => { const on = b.dataset.p === ckPeriod; b.classList.toggle('btn-primary', on); b.classList.toggle('btn-ghost', !on); });
+  const m = ckRows.filter(r => r.ok && new Date(r.pt || r.at).getTime() >= from);
+  document.getElementById('ckStats').innerHTML =
+    '<div class="stat"><div class="stat-val" style="color:var(--green)">' + uah(m.reduce((s, r) => s + r.paid, 0)) + '</div><div class="stat-label">Виручка ' + lbl + '</div></div>' +
+    '<div class="stat"><div class="stat-val" style="color:var(--blue)">' + m.length + '</div><div class="stat-label">Перевірок ' + lbl + '</div></div>' +
+    '<div class="stat"><div class="stat-val" style="color:var(--amber)">' + m.filter(r => r.token).length + '</div><div class="stat-label">З них карткою (без кабінету)</div></div>';
+}
+
 async function loadChecks(){
   loadCarPhotos().catch(e => console.error(e));
   const sb = await sbReady();
@@ -1367,11 +1395,11 @@ async function loadChecks(){
     ...(a.data || []).map(c => ({ at: c.created_at, code: c.code, rep: c.report, who: (c.brokers && c.brokers.name) || '—', whoSub: (c.brokers && c.brokers.email) || '', kind: c.brokers && c.brokers.kind === 'carrier' ? 'перевізник' : 'брокер',
       pay: Number(c.price) ? 'Баланс · ' + uah(c.price) : 'повторний / адмін', paid: Number(c.price) || 0, ok: true })),
     ...(b.data || []).map(o => ({ at: o.created_at, code: o.code, rep: o.report, who: o.email, whoSub: 'без кабінету', kind: '',
-      pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token })),
+      pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token, pt: o.paid_at })),
     ...(va.data || []).map(c => ({ veh: true, at: c.created_at, code: c.q, rep: c.report, who: (c.brokers && c.brokers.name) || '—', whoSub: (c.brokers && c.brokers.email) || '', kind: c.brokers && c.brokers.kind === 'carrier' ? 'перевізник' : 'брокер',
       pay: Number(c.price) ? 'Баланс · ' + uah(c.price) : 'повторний / адмін', paid: Number(c.price) || 0, ok: true })),
     ...(vb.data || []).map(o => ({ veh: true, at: o.created_at, code: o.q, rep: o.report, who: o.email, whoSub: 'без кабінету', kind: '',
-      pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token }))
+      pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token, pt: o.paid_at }))
   ].sort((x, y) => new Date(y.at) - new Date(x.at));
   // кілька неоплачених спроб однієї людини на той самий об'єкт (в межах 3 год) — один рядок
   for (let i = rows.length - 1; i > 0; i--) {
@@ -1381,12 +1409,9 @@ async function loadChecks(){
     }
   }
   rows.forEach(r => { if (r.tries) r.pay = 'Картка · ' + r.tries + ' спроб' + (r.tries < 5 ? 'и' : '') + ', не оплачено'; });
-  const now = Date.now(), m30 = rows.filter(r => now - new Date(r.at) < 30 * 864e5);
+  ckRows = rows;
   document.getElementById('ckTotal').textContent = '(' + rows.filter(r => r.ok).length + ')';
-  document.getElementById('ckStats').innerHTML =
-    '<div class="stat"><div class="stat-val" style="color:var(--green)">' + uah(m30.reduce((s, r) => s + r.paid, 0)) + '</div><div class="stat-label">Виручка за 30 днів</div></div>' +
-    '<div class="stat"><div class="stat-val" style="color:var(--blue)">' + m30.filter(r => r.ok).length + '</div><div class="stat-label">Перевірок за 30 днів</div></div>' +
-    '<div class="stat"><div class="stat-val" style="color:var(--amber)">' + m30.filter(r => r.token && r.ok).length + '</div><div class="stat-label">З них карткою (без кабінету)</div></div>';
+  renderCkStats();
   const vflags = r => !r ? '<span class="text-muted">звіт ще не відкрито</span>' : [r.wanted && r.wanted.found ? '<span style="color:var(--red)">у розшуку</span>' : 'не в розшуку', 'власників змінювалось: ' + (r.owner_changes ?? '—')].join(' · ');
   const flags = r => !r ? '<span class="text-muted">звіт ще не відкрито</span>' : [r.erb ? '<span style="color:var(--red)">боржник · ' + r.erb.n + ' ВП</span>' : 'не боржник',
     (r.bankrupt || []).length ? '<span style="color:var(--red)">банкрутство</span>' : 'без банкрутства', r.courts && r.courts.n ? 'суди: ' + r.courts.n : 'без судів'].join(' · ');
