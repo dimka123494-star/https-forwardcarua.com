@@ -290,7 +290,7 @@ const VehicleCheck = (() => {
       const d = await VinTools.decode(v);
       const FUEL = { petrol: 'Бензин', diesel: 'Дизель', electric: 'Електро', hybrid: 'Гібрид' };
       const rows = [['Марка', d.make], ['Модель', d.model], ['Рік', d.year], ['Виготовлено', d.country], ['Двигун', [FUEL[d.fuel], d.cc ? (d.cc / 1000).toFixed(1) + ' л' : ''].filter(Boolean).join(', ')], ['Кузов', d.body], ['VIN', d.vin]].filter(x => x[1]);
-      el.innerHTML = '<div class="vc-nf-h"><b>Розшифрування VIN</b>' + (fromAd ? '<span>' + (fromAd === 'users' ? 'VIN за даними користувачів' : 'VIN за оголошенням про продаж на AUTO.RIA') + '</span>' : '') + '</div><div class="vc-specs">' + rows.map(x => '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>').join('') + '</div>' +
+      el.innerHTML = '<div class="vc-nf-h"><b>Розшифрування VIN</b>' + (fromAd ? '<span>' + (fromAd === 'users' ? 'VIN за даними користувачів' : fromAd === 'owner' ? 'VIN додано власником звіту' : 'VIN за оголошенням про продаж на AUTO.RIA') + '</span>' : '') + '</div><div class="vc-specs">' + rows.map(x => '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>').join('') + '</div>' +
         (d.checkOk === false ? '<p class="text-xs" style="color:var(--red);margin:.5rem 0 0">Контрольна цифра VIN не сходиться — перевірте, чи правильно введено VIN.</p>' : '') +
         '<a class="btn btn-ghost btn-sm" style="margin-top:.75rem" href="/rozshyfrovka-vin?vin=' + encodeURIComponent(d.vin) + '">Детальніше</a>';
     }catch(e){ el.remove(); }
@@ -562,9 +562,12 @@ const VehicleCheck = (() => {
   const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   function verifyUrl(r){
     if (r.token && /^[a-f0-9]{40}$/.test(String(r.token))) return 'https://forwardcarua.com/zvit-avto?t=' + r.token;
+    const t = new URLSearchParams(location.search).get('t');
+    if (r.token === true && t && /^[a-f0-9]{40}$/.test(t)) return 'https://forwardcarua.com/zvit-avto?t=' + t;
     if (r.by === 'plate') return 'https://forwardcarua.com/avto/' + encodeURIComponent(r.q);
     return 'https://forwardcarua.com/perevirka-avto?q=' + encodeURIComponent(r.vin || r.q);
   }
+  const prettyUrl = u => { try{ return decodeURI(u); }catch(e){ return u; } };
   function pdfHtml(r, qr){
     const v = r.vehicle || {}, url = verifyUrl(r);
     const row = (k, val) => val || val === 0 ? '<tr><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;color:#6b7280;width:200px">' + esc(k) + '</td><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;font-weight:600">' + esc(val) + '</td></tr>' : '';
@@ -579,7 +582,7 @@ const VehicleCheck = (() => {
         '<div style="color:#6b7280;font-size:11px;margin-top:6px">Сформовано ' + date(r.checked_at) + '</div></div>' +
         '<div style="text-align:center;width:150px"><img src="' + qr + '" style="width:130px;height:130px;display:block;margin:0 auto"><div style="font-size:10px;color:#6b7280;line-height:1.3;margin-top:4px">Скануйте, щоб відкрити оригінал звіту на forwardcarua.com</div></div></div>' +
       wanted +
-      '<table style="width:100%;border-collapse:collapse;margin-top:8px">' + row('VIN', r.vin) + row('Номерні знаки', (r.plates || []).join(', ')) + row('Марка й модель', [v.brand, v.model].filter(Boolean).join(' ')) +
+      '<table style="width:100%;border-collapse:collapse;margin-top:8px">' + row('VIN', r.vin || (r.by === 'plate' ? 'МВС не публікує VIN для реєстрацій до 2021 р.' : '')) + row('Номерні знаки', (r.plates || []).join(', ')) + row('Марка й модель', [v.brand, v.model].filter(Boolean).join(' ')) +
         row('Рік випуску', v.year) + row('Колір', cap(v.color)) + row('Пальне', cap(v.fuel)) + row('Обʼєм двигуна', v.capacity ? v.capacity + ' см³' : '') +
         row('Тип / кузов', [cap(v.kind), cap(v.body)].filter(Boolean).join(', ')) + row('Власна / повна маса', v.own_weight ? v.own_weight + ' / ' + (v.total_weight || '—') + ' кг' : '') +
         row(r.history_partial ? 'Перший запис з цим номером' : 'В Україні з', date(r.first_date)) + row('Змін власника', r.owner_changes) + row('Ввезено з-за кордону', r.imported ? date(r.imported) : '') + row('Екологічний стандарт', r.euro ? r.euro + ' (орієнтовно)' : '') +
@@ -589,7 +592,7 @@ const VehicleCheck = (() => {
         (r.ria && r.ria.ad ? row('Пробіг в оголошенні AUTO.RIA', r.ria.ad.mileage_k != null ? r.ria.ad.mileage_k + ' тис. км' : '') + row('Ціна в оголошенні', r.ria.ad.usd ? '$' + r.ria.ad.usd : '') + row('Оголошення від', r.ria.ad.added ? date(String(r.ria.ad.added).slice(0, 10)) : '') : r.ria && r.ria.params ? row('Пробіг у попередньому оголошенні AUTO.RIA', r.ria.params.mileage) : '') + '</table>' +
       (hist ? '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Історія реєстраційних операцій</div><table style="width:100%;border-collapse:collapse">' + hist + '</table>' : '') +
       '<div style="margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:10px;line-height:1.5">Джерело — відкриті дані Головного сервісного центру МВС (data.gov.ua): «Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку». ' +
-        'Імена, адреси й контакти власників не публікуються. Оригінал звіту: ' + esc(url) + '</div></div>';
+        'Імена, адреси й контакти власників не публікуються. Оригінал звіту: ' + esc(prettyUrl(url)) + '</div></div>';
   }
   async function pdf(){
     const r = pdfData, btn = document.getElementById('vcPdfBtn');
@@ -609,6 +612,52 @@ const VehicleCheck = (() => {
     finally{ if (btn){ btn.disabled = false; btn.innerHTML = label; } }
   }
 
+  // VIN для номера, коли МВС його не публікує (реєстрації до 2021 р.): підтягуємо збережений, або власник звіту додає з техпаспорта
+  const VIN_SRC = s => ({ owner: 'додано власником звіту', verified: 'додано власником звіту', 'auto.ria': 'з оголошення AUTO.RIA', users: 'за даними користувачів', user: 'додано вами' }[s] || 'не з даних МВС');
+  const PV = () => SUPABASE_URL + '/functions/v1/plate-vin';
+  function addVinBox(r){
+    if (r.vin || r.by !== 'plate') return '';
+    setTimeout(() => vinFetch(r), 0);
+    return '<div class="card vc-nf no-print" id="vcAddVin"><div class="vc-nf-h"><b>VIN цього авто</b><span>МВС не публікує VIN для реєстрацій до 2021 року</span></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><input id="vcAddVinIn" class="input" maxlength="17" placeholder="17 символів з техпаспорта" style="flex:1 1 220px;text-transform:uppercase">' +
+      '<button type="button" class="btn btn-primary" onclick="VehicleCheck.addVin()">Додати VIN</button></div>' +
+      '<div class="msg" id="vcAddVinMsg" style="margin-top:.5rem"></div><p class="text-xs text-muted" style="margin:.5rem 0 0">VIN є у свідоцтві про реєстрацію та під лобовим склом. Звіримо його з маркою авто, збережемо до звіту й PDF і покажемо розшифрування.</p></div>';
+  }
+  function vinSet(r, vin, src){
+    r.vin = vin; r.vin_source = src; if (pdfData) { pdfData.vin = vin; pdfData.vin_source = src; }
+    const box = document.getElementById('vcAddVin'); if (!box) return;
+    box.outerHTML = '<div class="card vc-nf" id="vcVinDec"><div class="vc-nf-h"><b>Розшифрування VIN</b></div><p class="text-sm text-muted" style="margin:0">Розшифровуємо…</p></div>';
+    vinDecodeInto(vin, src === 'auto.ria' ? 'auto.ria' : src === 'users' ? 'users' : 'owner');
+  }
+  async function vinFetch(r){
+    try{
+      const res = await fetch(PV(), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON }, body: JSON.stringify({ action: 'get', plate: r.q }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.vin && !r.vin) vinSet(r, d.vin, d.source);
+    }catch(e){}
+  }
+  async function addVin(){
+    const r = pdfData, i = document.getElementById('vcAddVinIn'), m = document.getElementById('vcAddVinMsg'); if (!r) return;
+    const v = String(i && i.value || '').toUpperCase().replace(/[\s-]/g, '');
+    const say = (t, ok) => { if (m){ m.className = 'msg show ' + (ok ? 'msg-ok' : 'msg-err'); m.textContent = t; } };
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) return say('VIN має 17 символів: латинські літери (крім I, O, Q) і цифри.');
+    const t = new URLSearchParams(location.search).get('t');
+    const h = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON };
+    try{ const s = await currentSession(); if (s) h.Authorization = 'Bearer ' + s.access_token; }catch(e){}
+    say('Звіряємо VIN…', true);
+    try{
+      const res = await fetch(PV(), { method: 'POST', headers: h, body: JSON.stringify({ action: 'add', plate: r.q, vin: v, token: t || undefined, check_id: r.id || undefined }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok){
+        if (d.error === 'brand_mismatch') return say('Цей VIN належить ' + d.make + ', а за даними МВС авто — ' + d.brand + '. Перевірте VIN.');
+        if (res.status === 429) return say('Забагато спроб. Спробуйте пізніше.');
+        return say('Не вдалося зберегти VIN. Спробуйте ще раз.');
+      }
+      try{ track('vehicle_vin_add', { verified: !!d.verified }); }catch(e){}
+      vinSet(r, d.vin, d.verified ? 'verified' : 'user');
+    }catch(e){ say('Не вдалося зберегти VIN. Спробуйте ще раз.'); }
+  }
+
   function report(r){
     pdfData = r;
     if (!r.found) return summary(r);
@@ -623,10 +672,10 @@ const VehicleCheck = (() => {
       r.previous_on_plate.map(p => '<div class="card" style="padding:10px 12px;margin-top:8px;font-size:13px"><b>' + vline(p.vehicle || {}) + '</b><div class="text-xs text-muted">' + date(p.from) + ' — ' + date(p.to) + ' · операцій: ' + p.events + '</div></div>').join('') : '';
     return '<div class="modal-title">Звіт про авто</div>' +
       '<div class="modal-sub" style="margin-bottom:.75rem">' + vline(v) + '</div>' + (realPhoto(r, false) || photoSlot(v)) + priceBadge(r) + wBlock +
-      '<div class="text-sm" style="line-height:1.8">' + (r.vin ? 'VIN: <b>' + esc(r.vin) + '</b><br>' : '') +
+      '<div class="text-sm" style="line-height:1.8">' + (r.vin ? 'VIN: <b>' + esc(r.vin) + '</b>' + (r.vin_source ? ' <span class="text-xs text-muted">(' + VIN_SRC(r.vin_source) + ')</span>' : '') + '<br>' : '') +
         ((r.plates || []).length ? 'Номерні знаки: <b>' + r.plates.map(esc).join(', ') + '</b><br>' : '') +
         (r.history_partial ? 'Перший запис з цим номером: ' : 'В Україні з ') + date(r.first_date) + ' · змін власника: <b>' + r.owner_changes + '</b>' + (r.imported ? ' · ввезено ' + date(r.imported) : r.new_in_ua ? ' · новим ' + date(r.new_in_ua) : r.dealer ? ' · з автосалону ' + date(r.dealer) : '') + '</div>' + specs(v, r) + ((r.by === 'plate' ? r.q : (r.plates || [])[0]) ? '<div class="cp-mount" data-compact="1" data-plate="' + esc(r.by === 'plate' ? r.q : r.plates[0]) + '"></div>' : '') +
-      (r.euro ? '<div class="vc-tiles" style="margin-top:.75rem">' + tile('Екологічний стандарт', r.euro + (r.euro_note ? ' (' + r.euro_note + ')' : ''), 'leaf') + '</div>' : '') + vinBlock(r, true) + riaBlock(r) + '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Історія реєстраційних операцій (' + (r.history || []).length + ')</h3><div class="vc-hist">' + hist + '</div>' + prev +
+      (r.euro ? '<div class="vc-tiles" style="margin-top:.75rem">' + tile('Екологічний стандарт', r.euro + (r.euro_note ? ' (' + r.euro_note + ')' : ''), 'leaf') + '</div>' : '') + addVinBox(r) + vinBlock(r, true) + riaBlock(r) + '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Історія реєстраційних операцій (' + (r.history || []).length + ')</h3><div class="vc-hist">' + hist + '</div>' + prev +
       '<p class="text-xs text-muted" style="margin:1.25rem 0 0">Перевірено ' + date(r.checked_at) + '. Джерело — відкриті дані Головного сервісного центру МВС («Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку») ' +
         (r.data_until ? 'за 2013–' + esc(r.data_until) + ' рр. ' : '') + 'Імена, адреси й контакти власників у відкритих даних не публікуються. ' +
         (r.token ? (Number(r.price) > 0 ? 'Оплачено карткою ' + r.price + ' грн. ' : 'Звіт з пакета. ') + 'Збережіть посилання на цю сторінку.' : r.price > 0 ? 'Списано ' + r.price + ' грн з балансу.' : r.price === 0 ? 'Без оплати (повторний перегляд).' : '') + '</p>' +
@@ -765,5 +814,5 @@ const VehicleCheck = (() => {
   }
   function show(k){ const c = (window.__vcHist || [])[k]; if (c) openReport({ ...c.report, price: c.price }); }
 
-  return { expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
+  return { addVin, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
 })();
