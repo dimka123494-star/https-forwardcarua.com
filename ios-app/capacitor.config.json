@@ -1,0 +1,20 @@
+{
+  "appId": "com.forwardcarua.nomerok",
+  "appName": "НомерОК",
+  "webDir": "www",
+  "server": {
+    "url": "https://forwardcarua.com/app",
+    "allowNavigation": ["forwardcarua.com", "*.forwardcarua.com", "ecdfpqhbaqjqurzedunh.supabase.co"],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "NomerOK",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#0F2942", "showSpinner": false },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#0F2942" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

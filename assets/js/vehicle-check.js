@@ -300,6 +300,7 @@ const VehicleCheck = (() => {
   const CV_URL = 'https://www.carvertical.deal/4LDSHKX/9GG2SS/?uid=179&source_id=AFF&sub1=forwardcarua';
   const isUaVin = v => /^Y[6-9]/.test(String(v || ''));
   function cvBox(key, src, show){
+    if (isIOS()) return '';   // iOS-застосунок: без зовнішніх покупок (правила App Store)
     if (!key || !show) return '';
     const href = CV_URL + '&sub2=' + encodeURIComponent(src || 'site') + '&sub3=' + encodeURIComponent(key);
     return '<div class="card cv-box no-print">' +
@@ -315,6 +316,7 @@ const VehicleCheck = (() => {
   let EXPERT_PRICE = 500;
   const EXPERT_SECTIONS = [['restrictions', 'Обмеження'], ['drorm', 'ДРОРМ'], ['fines', 'Штрафи'], ['enforcement', 'Виконавчі провадження'], ['encumbrances', 'Обтяження'], ['conclusion', 'Висновок']];
   function expertBox(q, src, needVin, inline){
+    if (isIOS()) return '';
     if (!q) return '';
     const id = 'vx' + Math.random().toString(36).slice(2, 7);
     return '<div class="' + (inline ? 'vc-expert vc-expert-in' : 'card vc-expert') + ' no-print" id="' + id + '" data-q="' + esc(q) + '" data-src="' + esc(src || '') + '">' +
@@ -407,7 +409,7 @@ const VehicleCheck = (() => {
       '<h4 class="vc-h">Останній запис</h4><div class="vc-tiles">' + lockTile('Дата', '14.06.2023', 'calendar') + lockTile('Операція', 'Перереєстрація на нового власника', 'file-text') +
         lockTile('Регіон', 'Київська обл.', 'map-pin') + lockTile('Власник', 'Фізична особа', 'user') + '</div>' +
       '<a class="btn btn-ghost btn-block vc-histbtn" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-lock"></i>Історія реєстрацій · ' + (L.history || r.events) + ' ' + plural(L.history || r.events, 'запис', 'записи', 'записів') + '</a>' +
-      '</div>' + buyBox(r) + nextStep(r, null) + watchBox(r.q, 'summary') + cvBox(r.by === 'vin' ? r.q : r.q, 'summary', r.by === 'vin' ? !isUaVin(r.q) : (r.origin === 'import' || (r.vin_info && r.vin_info.country && r.vin_info.country !== 'Україна'))) + '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт · ' + PACKS[1] + ' грн</a>';
+      '</div>' + buyBox(r) + nextStep(r, null) + watchBox(r.q, 'summary') + cvBox(r.by === 'vin' ? r.q : r.q, 'summary', r.by === 'vin' ? !isUaVin(r.q) : (r.origin === 'import' || (r.vin_info && r.vin_info.country && r.vin_info.country !== 'Україна'))) + '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт' + (isIOS() ? '' : ' · ' + PACKS[1] + ' грн') + '</a>';
   }
   // «Стежити за авто»: безкоштовні сповіщення в Telegram про нові операції МВС і розшук (функція vehicle-watch)
   const watchBox = (q, src) => !q ? '' : '<div class="card vc-watch no-print" style="margin-top:1rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
@@ -464,7 +466,7 @@ const VehicleCheck = (() => {
     if (!el || !r || !r.found) return;
     await loadPrice(); last = r;
     el.innerHTML = buyBox(r) + watchBox(r.q, 'avto'); prefill(); creditBox();
-    if (!document.querySelector('.vc-fab')){ document.body.insertAdjacentHTML('beforeend', '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт · ' + PACKS[1] + ' грн</a>'); watchFab(); }
+    if (!document.querySelector('.vc-fab')){ document.body.insertAdjacentHTML('beforeend', '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт' + (isIOS() ? '' : ' · ' + PACKS[1] + ' грн') + '</a>'); watchFab(); }
   }
 
   const per = n => Math.round(PACKS[n] / n);
@@ -490,6 +492,7 @@ const VehicleCheck = (() => {
     try{ track('tier_pick', { tier: t }); }catch(x){}
   }
   function tierBox(r){
+    if (isIOS()) return '';
     return '<div class="vc-tiers" role="radiogroup" aria-label="Оберіть перевірку">' +
       '<div class="vc-tier on" data-t="basic" role="radio" aria-checked="true" tabindex="0" onclick="VehicleCheck.tierPick(\'basic\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();VehicleCheck.tierPick(\'basic\')}">' +
         '<div class="vc-tier-top"><b>Повний звіт МВС</b><span class="vc-tier-price">' + PACKS[1] + ' грн</span></div>' +
@@ -500,7 +503,58 @@ const VehicleCheck = (() => {
         '<div class="text-xs text-muted">Повний звіт МВС + обмеження, ДРОРМ, штрафи, виконавчі, обтяження</div></div>' +
       '</div>';
   }
+  // ---- iOS-застосунок НомерОК (Capacitor): звіт купується через App Store (StoreKit), перевірка — iap-verify ----
+  const IOS_PRODUCT = 'com.forwardcarua.nomerok.report';
+  function isIOS(){ try{ return !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios'); }catch(e){ return false; } }
+  function iosBuyBox(r){
+    setTimeout(iosPrice, 0);
+    return '<div class="card vc-buy" id="vcBuy"><div><h3 style="margin:0 0 .35rem;font-size:18px">Повний звіт про це авто</h3>' +
+      '<ul class="text-sm" style="margin:0;padding-left:18px;line-height:1.7"><li>Уся історія реєстрацій з датою, областю й ТСЦ</li><li>VIN і номерні знаки авто</li>' +
+      '<li>Тип власника на кожному етапі, зміни кольору й пального</li><li>Подробиці з бази розшуку МВС</li><li>Оголошення з AUTO.RIA: фото, ціна, пробіг</li></ul></div>' +
+      '<div class="msg" id="vcMsg" style="margin-top:.75rem"></div>' +
+      '<div id="vcCab" style="display:none;margin-top:.75rem"><button class="btn btn-primary btn-block" id="vcBtn" onclick="VehicleCheck.run()"></button><div class="text-xs text-muted" id="vcCabNote" style="margin-top:.4rem"></div></div>' +
+      '<button class="btn btn-block" id="vcIosPay" style="margin-top:.75rem;background:var(--blue);color:#fff;font-weight:600" onclick="VehicleCheck.iosBuy()"><i class="ti ti-brand-apple"></i>Купити звіт<span id="vcIosPrice"></span></button>' +
+      '<p class="text-xs text-muted" style="margin:.5rem 0 0">Оплата через App Store. Звіт відкриється одразу після покупки.</p></div>';
+  }
+  async function iosPrice(){
+    try{
+      const NP = Capacitor.Plugins.NativePurchases;
+      const d = await NP.getProducts({ productIdentifiers: [IOS_PRODUCT] });
+      const pr = d && d.products && d.products[0];
+      const el = document.getElementById('vcIosPrice'); if (pr && el) el.textContent = ' · ' + (pr.priceString || pr.price);
+    }catch(e){}
+  }
+  async function iosBuy(){
+    const btn = document.getElementById('vcIosPay'), m = document.getElementById('vcMsg');
+    const say = t => { if (m){ m.className = 'msg show msg-err'; m.textContent = t; } };
+    if (!last || !btn) return;
+    btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'Відкриваємо App Store…';
+    try{
+      const NP = Capacitor.Plugins.NativePurchases;
+      const tx = await NP.purchaseProduct({ productIdentifier: IOS_PRODUCT, quantity: 1 });
+      if (!tx || !tx.jwsRepresentation) throw new Error('no_tx');
+      btn.textContent = 'Готуємо звіт…';
+      let d = null;
+      for (let i = 0; i < 3 && !(d && d.token); i++){
+        try{
+          const res = await fetch(SUPABASE_URL + '/functions/v1/iap-verify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON }, body: JSON.stringify({ jws: tx.jwsRepresentation, q: last.q }) });
+          d = await res.json().catch(() => null);
+        }catch(e){ await new Promise(r => setTimeout(r, 1500)); }
+      }
+      if (!d || !d.token) throw new Error('verify');
+      try{ if (NP.finishTransaction) await NP.finishTransaction({ transactionId: tx.transactionId }); }catch(e){}
+      try{ const l = JSON.parse(localStorage.getItem('vcOrders') || '[]'); l.unshift({ t: d.token, q: last.q, at: Date.now() }); localStorage.setItem('vcOrders', JSON.stringify(l.slice(0, 30))); }catch(e){}
+      try{ track('purchase', { value: 0, currency: 'UAH', items: [{ item_name: 'vehicle_check_ios' }] }); }catch(e){}
+      location.href = '/zvit-avto?t=' + d.token;
+    }catch(e){
+      btn.disabled = false; btn.innerHTML = label;
+      const msg = String(e && (e.message || e.code) || '');
+      if (/cancel/i.test(msg)) return;
+      say(msg === 'verify' ? 'Оплату отримано, але звіт не відкрився. Напишіть нам у Telegram @Dimakrykun95 — відкриємо звіт вручну.' : 'Покупка не вдалася. Спробуйте ще раз.');
+    }
+  }
   function buyBox(r){
+    if (isIOS()) return iosBuyBox(r);
     return '<div class="card vc-buy" id="vcBuy">' + tierBox(r) + '<div id="vcTierExpert" style="display:none">' + expertBox(r.q, 'tier', false, true) + '</div><div id="vcTierBasic"><div><h3 style="margin:0 0 .35rem;font-size:18px">Повний звіт про це авто</h3>' +
       '<ul class="text-sm" style="margin:0;padding-left:18px;line-height:1.7"><li>Уся історія: кожна реєстрація, перереєстрація й зняття з обліку з датою, областю й ТСЦ</li>' +
       '<li>Повний VIN і номерні знаки авто</li><li>Тип власника на кожному етапі (фізична чи юридична особа), зміни кольору, пального, перереєстрації</li>' +
@@ -814,5 +868,5 @@ const VehicleCheck = (() => {
   }
   function show(k){ const c = (window.__vcHist || [])[k]; if (c) openReport({ ...c.report, price: c.price }); }
 
-  return { addVin, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
+  return { addVin, iosBuy, isIOS, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
 })();

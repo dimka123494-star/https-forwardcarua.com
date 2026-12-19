@@ -223,3 +223,11 @@ function track(event, params = {}){
 
 // Розширені конверсії Google Ads: email/телефон із будь-якої форми перед конверсією (Google хешує сам)
 document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySelector('input[type=email]'),ph=f.querySelector('input[type=tel],input[name*=phone]'),d={};if(em&&/@/.test(em.value))d.email=em.value.trim().toLowerCase();if(ph){var n=ph.value.replace(/\D/g,'');if(n.length===10&&n[0]==='0')n='38'+n;if(n.length>=11)d.phone_number='+'+n;}if(d.email||d.phone_number)(typeof gtag==='function')&&gtag('set','user_data',d);}catch(x){}},true);
+
+// iOS-застосунок НомерОК (Capacitor): цифрові покупки — лише через App Store, тож ховаємо оплату карткою й поповнення балансу
+(function(){ try{ if (window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios'){
+  document.documentElement.classList.add('ios-app');
+  var st = document.createElement('style');
+  st.textContent = '.ios-app #ccCard,.ios-app .web-only,.ios-app [onclick*="payCard"],.ios-app [onclick*="topup"],.ios-app [onclick*="expertPay"],.ios-app [onclick*="buyPack"]{display:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+} }catch(e){} })();

@@ -90,6 +90,7 @@ const CompanyCheck = (() => {
       document.getElementById('ccBody').innerHTML = report(data);
     }catch(e){
       const t = String(e.message || '');
+      if (document.documentElement.classList.contains('ios-app')) return fail(/balance/.test(t) ? 'На балансі кабінету недостатньо коштів.' : 'Не вдалося виконати перевірку.');
       if (/no_cabinet/.test(t)) return fail('Баланс є лише в кабінеті брокера чи перевізника — оплатіть карткою нижче.');
       if (/balance/.test(t)) return fail('На балансі недостатньо коштів (потрібно ' + price + ' грн). Оплатіть карткою нижче або <a href="#" onclick="CompanyCheck.topup();return false">поповніть баланс</a>.');
       if (/unavailable/.test(t)) return fail('Перевірка тимчасово недоступна — дані оновлюються. Спробуйте за кілька хвилин.');
