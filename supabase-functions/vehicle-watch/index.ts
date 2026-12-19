@@ -2,9 +2,12 @@
 //  POST {action:"create", q}                     — з сайту: номер або VIN → посилання t.me/<бот>?start=w_<код>
 //  POST {action:"link", code, chat, username}    — від функції tg (Authorization: service role), коли людина натиснула Start
 //  POST {action:"stop", chat}                    — від tg (/stop): вимкнути всі стеження чату
+//  POST {action:"app", q, apns}                 — iOS-застосунок НомерОК: стеження зі сповіщеннями APNs (токен пристрою)
+//  POST {action:"app_stop", apns, q?}            — iOS: вимкнути стеження пристрою (одне або всі)
 //  POST {action:"scan"}                          — pg_cron (x-cron-secret): порівняти останні операції МВС і розшук зі збереженими, надіслати зміни
 // Дані — ті самі відкриті дані МВС, що й у vehicle-check (гілка vehicles: p/ — операції за номером, v/ — номери за VIN, w/ — розшук).
-// Ліміт MVP: до 3 активних стежень на Telegram-чат, кожне — 180 днів. Деплой без verify_jwt.
+// APNs: секрети APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY_P8 (ключ Apple Push Notifications, .p8), топік — bundle id застосунку.
+// Ліміт MVP: до 3 активних стежень на Telegram-чат (у застосунку — до 10 на пристрій), кожне — 180 днів. Деплой без verify_jwt.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const RAW = "https://raw.githubusercontent.com/dimka123494-star/https-forwardcarua.com/vehicles/";
@@ -110,6 +113,36 @@ async function send(chat: number, text: string, button?: [string, string]) {
   if (!r.ok && r.error_code === 403) await sb.from("vehicle_watch").update({ active: false }).eq("chat_id", chat);   // бота заблоковано
   return r.ok;
 }
+
+// ---- APNs (iOS-застосунок): JWT ES256 з ключем .p8, кешуємо ~50 хв ----
+const APNS_KEY_ID = (Deno.env.get("APNS_KEY_ID") ?? "").trim(), APNS_TEAM = (Deno.env.get("APNS_TEAM_ID") ?? "").trim();
+const APNS_P8 = (Deno.env.get("APNS_KEY_P8") ?? "").trim(), APNS_TOPIC = "com.forwardcarua.nomerok", MAX_PER_DEVICE = 10;
+let apnsJwt = { t: "", at: 0 };
+const b64u = (b: ArrayBuffer | Uint8Array | string) => btoa(typeof b === "string" ? b : String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function apnsToken() {
+  if (apnsJwt.t && Date.now() - apnsJwt.at < 50 * 60e3) return apnsJwt.t;
+  const der = Uint8Array.from(atob(APNS_P8.replace(/-----[^-]+-----/g, "").replace(/\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const head = b64u(JSON.stringify({ alg: "ES256", kid: APNS_KEY_ID })), claims = b64u(JSON.stringify({ iss: APNS_TEAM, iat: Math.floor(Date.now() / 1000) }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${claims}`));
+  apnsJwt = { t: `${head}.${claims}.${b64u(sig)}`, at: Date.now() };
+  return apnsJwt.t;
+}
+const plain = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+async function push(token: string, html: string, key: string) {
+  if (!APNS_P8 || !APNS_KEY_ID || !APNS_TEAM) return false;
+  const lines = plain(html).split("\n").map((x) => x.replace(/^[^\p{L}\p{N}]+/u, "").trim()).filter(Boolean);
+  const r = await fetch(`https://api.push.apple.com/3/device/${token}`, {
+    method: "POST",
+    headers: { authorization: `bearer ${await apnsToken()}`, "apns-topic": APNS_TOPIC, "apns-push-type": "alert", "apns-priority": "10", "content-type": "application/json" },
+    body: JSON.stringify({ aps: { alert: { title: lines[0] ?? key, body: lines.slice(1).join("\n") }, sound: "default" }, url: `${SITE}/perevirka-avto?q=${encodeURIComponent(key)}` }),
+  }).catch(() => null);
+  if (r && (r.status === 410 || r.status === 400)) {
+    const reason = (await r.json().catch(() => ({})))?.reason ?? "";
+    if (r.status === 410 || /BadDeviceToken|DeviceTokenNotForTopic/.test(reason)) await sb.from("vehicle_watch").update({ active: false }).eq("apns_token", token);
+  }
+  return !!r?.ok;
+}
 const reportBtn = (key: string): [string, string] => ["Повний звіт про авто", `${SITE}/perevirka-avto?q=${encodeURIComponent(key)}`];
 const lastLine = (s: any) => s.last ? `${esc(s.last.date)} — ${esc(s.last.op.toLowerCase())}${s.last.region ? ", " + esc(s.last.region) : ""}` : "записів поки немає";
 
@@ -157,6 +190,29 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+
+    // ---- iOS-застосунок: стеження зі сповіщеннями на телефон ----
+    if (body.action === "app") {
+      const p = parseQ(body.q), tok = String(body.apns ?? "").toLowerCase();
+      if (!p || !/^[0-9a-f]{64,200}$/.test(tok)) return json({ error: "bad_query" }, 400);
+      const { data: mine } = await sb.from("vehicle_watch").select("id, key").eq("apns_token", tok).eq("active", true);
+      if ((mine ?? []).some((x: any) => x.key === p.q)) return json({ ok: true, already: true });
+      if ((mine ?? []).length >= MAX_PER_DEVICE) return json({ error: "limit", max: MAX_PER_DEVICE }, 400);
+      const s = await state(p.q, p.vin);
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+      const { error } = await sb.from("vehicle_watch").insert({ code: crypto.randomUUID().replace(/-/g, "").slice(0, 16), key: p.q, by_vin: p.vin, ip, source: "ios",
+        apns_token: tok, active: true, sig: s.sig, car: s.car || null, linked_at: new Date().toISOString(), expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
+      if (error) { console.error(error); return json({ error: "server_error" }, 500); }
+      return json({ ok: true, car: s.car, last: s.last, wanted: s.wanted, days: DAYS });
+    }
+    if (body.action === "app_stop") {
+      const tok = String(body.apns ?? "").toLowerCase(), p = body.q ? parseQ(body.q) : null;
+      if (!/^[0-9a-f]{64,200}$/.test(tok)) return json({ error: "bad_query" }, 400);
+      let q = sb.from("vehicle_watch").update({ active: false }).eq("apns_token", tok);
+      if (p) q = q.eq("key", p.q);
+      await q;
+      return json({ ok: true });
+    }
     if (body.action === "stop" && internal) {
       await sb.from("vehicle_watch").update({ active: false }).eq("chat_id", Number(body.chat));
       return json({ ok: true });
@@ -168,7 +224,7 @@ Deno.serve(async (req) => {
       const { data: ok } = cron ? await sb.rpc("cron_secret_ok", { p: cron }) : { data: false };
       if (!ok && !internal) return json({ error: "forbidden" }, 403);
       await sb.from("vehicle_watch").update({ active: false }).eq("active", true).lt("expires_at", new Date().toISOString());
-      const { data: rows } = await sb.from("vehicle_watch").select("*").eq("active", true).not("chat_id", "is", null).order("key").limit(2000);
+      const { data: rows } = await sb.from("vehicle_watch").select("*").eq("active", true).or("chat_id.not.is.null,apns_token.not.is.null").order("key").limit(2000);
       let checked = 0, sent = 0;
       const memo = new Map<string, any>();
       for (const w of rows ?? []) {
@@ -181,7 +237,7 @@ Deno.serve(async (req) => {
         const text = s.wanted && !wasWanted
           ? `🚨 <b>${esc(w.key)} — у базі розшуку МВС</b>${s.car ? "\n" + esc(s.car) : ""}\nАвто з’явилося в реєстрі транспорту в розшуку.`
           : `🔔 <b>${esc(w.key)}: нова операція в реєстрі МВС</b>${s.car ? "\n" + esc(s.car) : ""}\n${lastLine(s)}` + (!s.wanted && wasWanted ? "\n✅ Авто більше не значиться в розшуку." : "");
-        if (await send(w.chat_id, text, reportBtn(w.key))) sent++;
+        if (w.chat_id ? await send(w.chat_id, text, reportBtn(w.key)) : await push(w.apns_token, text, w.key)) sent++;
         await sb.from("vehicle_watch").update({ sig: s.sig, car: s.car || w.car, checked_at: new Date().toISOString(), notified_at: new Date().toISOString() }).eq("id", w.id);
       }
       return json({ ok: true, checked, sent });

@@ -230,4 +230,6 @@ document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySele
   var st = document.createElement('style');
   st.textContent = '.ios-app #ccCard,.ios-app .web-only,.ios-app [onclick*="payCard"],.ios-app [onclick*="topup"],.ios-app [onclick*="expertPay"],.ios-app [onclick*="buyPack"]{display:none!important}';
   (document.head || document.documentElement).appendChild(st);
+  // тап по сповіщенню про авто → відкриваємо перевірку цього авто
+  try{ var PN = Capacitor.Plugins.PushNotifications; if (PN) PN.addListener('pushNotificationActionPerformed', function(a){ var u = a && a.notification && a.notification.data && a.notification.data.url; if (u && /^https:\/\/forwardcarua\.com\//.test(u)) location.href = u; }); }catch(e){}
 } }catch(e){} })();

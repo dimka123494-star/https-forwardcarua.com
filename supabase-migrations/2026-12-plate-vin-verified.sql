@@ -13,3 +13,7 @@ returns table (vin text, title text, source text) language sql stable security d
   limit 1;
 $$;
 revoke all on function public.plate_vin_lookup(text) from public, anon, authenticated;
+
+-- vehicle-watch: сповіщення в iOS-застосунок НомерОК (APNs) — токен пристрою замість Telegram-чату
+alter table public.vehicle_watch add column if not exists apns_token text;
+create index if not exists vehicle_watch_apns on public.vehicle_watch (apns_token) where apns_token is not null;

@@ -412,7 +412,44 @@ const VehicleCheck = (() => {
       '</div>' + buyBox(r) + nextStep(r, null) + watchBox(r.q, 'summary') + cvBox(r.by === 'vin' ? r.q : r.q, 'summary', r.by === 'vin' ? !isUaVin(r.q) : (r.origin === 'import' || (r.vin_info && r.vin_info.country && r.vin_info.country !== 'Україна'))) + '<a class="vc-fab" href="#vcBuy" onclick="return VehicleCheck.toBuy()"><i class="ti ti-shopping-cart"></i>Повний звіт' + (isIOS() ? '' : ' · ' + PACKS[1] + ' грн') + '</a>';
   }
   // «Стежити за авто»: безкоштовні сповіщення в Telegram про нові операції МВС і розшук (функція vehicle-watch)
-  const watchBox = (q, src) => !q ? '' : '<div class="card vc-watch no-print" style="margin-top:1rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+  // iOS-застосунок: стеження зі сповіщеннями на телефон (APNs) замість Telegram
+  const iosWatchBox = q => '<div class="card vc-watch no-print" style="margin-top:1rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+    '<div style="flex:1 1 240px"><b><i class="ti ti-bell-ringing"></i> Стежити за цим авто — безкоштовно</b>' +
+    '<div class="text-xs text-muted" style="margin-top:3px">Надішлемо сповіщення на телефон, коли з’явиться нова реєстрація, зняття з обліку чи авто потрапить у розшук МВС.</div>' +
+    '<div class="msg" id="vcWatchMsg" style="margin-top:.5rem"></div></div>' +
+    '<button type="button" class="btn btn-primary" onclick="VehicleCheck.iosWatch(\'' + esc(q) + '\', this)"><i class="ti ti-bell"></i>Стежити</button></div>';
+  function apnsToken(){
+    return new Promise(async (resolve, reject) => {
+      const P = Capacitor.Plugins.PushNotifications;
+      try{ const t = localStorage.getItem('apnsToken'); if (t) return resolve(t); }catch(e){}
+      let perm = await P.checkPermissions();
+      if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await P.requestPermissions();
+      if (perm.receive !== 'granted') return reject(new Error('denied'));
+      const ok = await P.addListener('registration', t => { try{ localStorage.setItem('apnsToken', t.value); }catch(e){} ok.remove(); bad.remove(); resolve(t.value); });
+      const bad = await P.addListener('registrationError', e => { ok.remove(); bad.remove(); reject(new Error('reg')); });
+      await P.register();
+    });
+  }
+  async function iosWatch(q, btn){
+    const m = document.getElementById('vcWatchMsg');
+    const say = (t, good) => { if (m){ m.className = 'msg show ' + (good ? 'msg-ok' : 'msg-err'); m.textContent = t; } };
+    if (btn) btn.disabled = true;
+    try{
+      const tok = await apnsToken();
+      const res = await fetch(SUPABASE_URL + '/functions/v1/vehicle-watch', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON },
+        body: JSON.stringify({ action: 'app', q, apns: tok }) });
+      const d = await res.json().catch(() => ({}));
+      if (d.error === 'limit') return say('Можна стежити щонайбільше за ' + d.max + ' авто одночасно.');
+      if (!res.ok || !d.ok) throw new Error('server');
+      say(d.already ? 'Ви вже стежите за ' + q + '.' : 'Стежимо за ' + q + (d.car ? ' (' + d.car + ')' : '') + '. Надішлемо сповіщення, щойно МВС опублікує зміни. Стеження діє ' + (d.days || 180) + ' днів.', true);
+      if (btn) btn.innerHTML = '<i class="ti ti-bell-check"></i>Стежимо';
+      try{ track('vehicle_watch', { source: 'ios' }); }catch(e){}
+    }catch(e){
+      if (btn) btn.disabled = false;
+      say(e.message === 'denied' ? 'Сповіщення вимкнені. Увімкніть їх для НомерОК у Параметрах iPhone → Сповіщення.' : 'Не вдалося увімкнути стеження. Спробуйте ще раз.');
+    }
+  }
+  const watchBox = (q, src) => !q ? '' : isIOS() ? iosWatchBox(q) : '<div class="card vc-watch no-print" style="margin-top:1rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
     '<div style="flex:1 1 240px"><b><i class="ti ti-bell-ringing"></i> Стежити за цим авто — безкоштовно</b>' +
     '<div class="text-xs text-muted" style="margin-top:3px">Напишемо в Telegram, коли з’явиться нова реєстрація, зняття з обліку чи авто потрапить у розшук МВС.</div>' +
     '<div class="msg" id="vcWatchMsg" style="margin-top:.5rem"></div></div>' +
@@ -868,5 +905,5 @@ const VehicleCheck = (() => {
   }
   function show(k){ const c = (window.__vcHist || [])[k]; if (c) openReport({ ...c.report, price: c.price }); }
 
-  return { addVin, iosBuy, isIOS, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
+  return { addVin, iosBuy, iosWatch, isIOS, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
 })();
