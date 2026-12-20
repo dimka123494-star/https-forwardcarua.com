@@ -1,5 +1,8 @@
 // Supabase Edge Function «iap-verify»: покупка звіту в iOS-застосунку НомерОК через App Store (StoreKit 2).
 //  POST {jws, q} → {token}   jws — transaction.jwsRepresentation з @capgo/native-purchases, q — номер або VIN.
+//  Із JWT користувача (кабінет застосунку) → {credits:n, left}: куплені звіти зараховуються в пакет користувача
+//  (vehicle_credits.user_id, token = 'apple-<transactionId>' — захист від повторного зарахування), а звіт
+//  відкривається через vehicle-check {action:"full"} і зберігається в історії кабінету. Пакети 5/10 — лише з входом.
 // Перевіряємо підпис Apple (ланцюжок до Apple Root CA, бібліотека Apple), bundleId, продукт і що транзакцію
 // ще не використано (order_reference = 'apple-<transactionId>' унікальний), створюємо vehicle_orders зі статусом paid
 // і повертаємо token → застосунок відкриває /zvit-avto?t=token (звіт будується при першому відкритті, як після WayForPay).
@@ -8,7 +11,7 @@
 import { SignedDataVerifier, Environment } from "npm:@apple/app-store-server-library@1";
 
 const BUNDLE = "com.forwardcarua.nomerok";
-const PRODUCTS: Record<string, number> = { "com.forwardcarua.nomerok.report": 1 };
+const PRODUCTS: Record<string, number> = { "com.forwardcarua.nomerok.report": 1, "com.forwardcarua.nomerok.pack5": 5, "com.forwardcarua.nomerok.pack10": 10 };
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
@@ -54,11 +57,30 @@ Deno.serve(async (req) => {
   try {
     const p = await req.json().catch(() => ({}));
     const q = parseQ(p.q);
-    if (!q || typeof p.jws !== "string" || p.jws.split(".").length !== 3) return json({ error: "bad_request" }, 400);
+    if (typeof p.jws !== "string" || p.jws.split(".").length !== 3) return json({ error: "bad_request" }, 400);
+    // користувач кабінету застосунку (необов'язково)
+    let user: { id: string; email?: string } | null = null;
+    const jwt = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
+    if (jwt && jwt.split(".").length === 3) {
+      const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: KEY, Authorization: `Bearer ${jwt}` } });
+      if (u.ok) { const d = await u.json(); if (d?.id) user = { id: d.id, email: d.email }; }
+    }
     let t: any;
     try { t = await verify(p.jws); } catch (e) { console.error("verify", e); return json({ error: "invalid_transaction" }, 400); }
     if (t.bundleId !== BUNDLE || !PRODUCTS[t.productId] || t.revocationDate) return json({ error: "invalid_product" }, 400);
     const ref = `apple-${t.transactionId}`;
+    const n = PRODUCTS[t.productId];
+    const raw = { source: "apple", environment: t.environment, transactionId: t.transactionId, productId: t.productId, currency: t.currency ?? null, storefront: t.storefront ?? null };
+    if (user) {
+      // зарахування в пакет користувача; повтор тієї ж транзакції нічого не додає (унікальний token)
+      const ins = await rest("vehicle_credits?on_conflict=token", { method: "POST", headers: { Prefer: "return=minimal,resolution=ignore-duplicates" }, body: JSON.stringify({ user_id: user.id, email: user.email ?? null, token: ref, total: n, used: 0, source: "apple" }) });
+      if (!ins.ok) { console.error("credit", await ins.text()); return json({ error: "server_error" }, 500); }
+      const lr = await rest(`vehicle_credits?select=total,used&user_id=eq.${user.id}`);
+      const left = (lr.ok ? await lr.json() : []).reduce((a: number, x: any) => a + x.total - x.used, 0);
+      return json({ credits: n, left });
+    }
+    if (n > 1) return json({ error: "login_required" }, 401);
+    if (!q) return json({ error: "bad_request" }, 400);
     // та сама транзакція вдруге (повтор після збою мережі) — віддаємо той самий звіт
     const ex = await rest(`vehicle_orders?select=token,q&order_reference=eq.${ref}&limit=1`);
     const prev = ex.ok ? await ex.json() : [];
@@ -67,7 +89,7 @@ Deno.serve(async (req) => {
     const amount = t.price ? Math.round(Number(t.price) / 10) / 100 : 0;   // StoreKit: ціна в мілі-одиницях валюти
     const ins = await rest("vehicle_orders", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       token, q, amount, status: "paid", paid_at: new Date().toISOString(), order_reference: ref, pack: 1,
-      raw: { source: "apple", environment: t.environment, transactionId: t.transactionId, productId: t.productId, currency: t.currency ?? null, storefront: t.storefront ?? null },
+      raw,
     }) });
     if (!ins.ok) { console.error("insert", await ins.text()); return json({ error: "server_error" }, 500); }
     return json({ token, q });

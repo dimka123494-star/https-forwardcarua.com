@@ -480,14 +480,12 @@ const VehicleCheck = (() => {
 
   async function prefill(){
     try{
-      const u = await currentUser(); if (!u) return;
+      const u = await currentUser(); if (!u){ if (isIOS()) iosAcc(null); return; }
       const e = document.getElementById('vcEmail'); if (e && !e.value) e.value = u.email || '';
-      const b = await getMyBroker();
-      if (b){
-        document.getElementById('vcCab').style.display = '';
-        try{ const sb = await sbReady(); const { data } = await sb.from('vehicle_credits').select('total, used'); cabLeft = (data || []).reduce((a, x) => a + x.total - x.used, 0); }catch(e){}
-        cabButton();
-      }
+      const b = await getMyBroker(); isBroker = !!b;
+      try{ const sb = await sbReady(); const { data } = await sb.from('vehicle_credits').select('total, used'); cabLeft = (data || []).reduce((a, x) => a + x.total - x.used, 0); }catch(e){}
+      if (b || cabLeft > 0){ const cb = document.getElementById('vcCab'); if (cb) cb.style.display = ''; cabButton(); }
+      if (isIOS()) iosAcc(u);
       // адміністратор: повний звіт без оплати (сервер теж не списує з адміна — vehicle_check_charge)
       if (typeof isAdmin === 'function' && await isAdmin(u)){
         const btn = document.getElementById('vcBtn');
@@ -542,6 +540,19 @@ const VehicleCheck = (() => {
   }
   // ---- iOS-застосунок НомерОК (Capacitor): звіт купується через App Store (StoreKit), перевірка — iap-verify ----
   const IOS_PRODUCT = 'com.forwardcarua.nomerok.report';
+  const IOS_PACKS = { 5: 'com.forwardcarua.nomerok.pack5', 10: 'com.forwardcarua.nomerok.pack10' };
+  // вхід у кабінет застосунку: на сторінці /app — вкладка «Кабінет», з інших сторінок — перехід туди
+  function login(){ if (document.getElementById('pane-account')) window.dispatchEvent(new CustomEvent('nomerok:account')); else location.href = '/app?tab=account'; return false; }
+  function iosAcc(u){
+    const el = document.getElementById('vcIosAcc'); if (!el) return;
+    el.innerHTML = u ? '<div class="text-xs text-muted" style="margin-top:.6rem">Звіти зберігаються в кабінеті (' + esc(u.email || '') + ').</div>' + iosPacks(true)
+      : '<div class="text-xs text-muted" style="margin-top:.6rem"><a href="#" onclick="return VehicleCheck.login()">Увійдіть</a>, щоб купувати пакети звітів дешевше й зберігати звіти в кабінеті.</div>';
+    if (u) setTimeout(iosPrice, 0);
+  }
+  function iosPacks(on){
+    return on ? '<div class="row" style="gap:8px;margin-top:.6rem">' + Object.keys(IOS_PACKS).map(n =>
+      '<button class="btn btn-ghost btn-sm" style="flex:1" id="vcIosPk' + n + '" onclick="VehicleCheck.iosBuy(' + n + ')"><i class="ti ti-package"></i>Пакет ' + n + '<span data-ios-price="' + IOS_PACKS[n] + '"></span></button>').join('') + '</div>' : '';
+  }
   function isIOS(){ try{ return !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios'); }catch(e){ return false; } }
   function iosBuyBox(r){
     setTimeout(iosPrice, 0);
@@ -551,34 +562,53 @@ const VehicleCheck = (() => {
       '<div class="msg" id="vcMsg" style="margin-top:.75rem"></div>' +
       '<div id="vcCab" style="display:none;margin-top:.75rem"><button class="btn btn-primary btn-block" id="vcBtn" onclick="VehicleCheck.run()"></button><div class="text-xs text-muted" id="vcCabNote" style="margin-top:.4rem"></div></div>' +
       '<button class="btn btn-block" id="vcIosPay" style="margin-top:.75rem;background:var(--blue);color:#fff;font-weight:600" onclick="VehicleCheck.iosBuy()"><i class="ti ti-brand-apple"></i>Купити звіт<span id="vcIosPrice"></span></button>' +
-      '<p class="text-xs text-muted" style="margin:.5rem 0 0">Оплата через App Store. Звіт відкриється одразу після покупки.</p></div>';
+      '<p class="text-xs text-muted" style="margin:.5rem 0 0">Оплата через App Store. Звіт відкриється одразу після покупки.</p><div id="vcIosAcc"></div></div>';
   }
   async function iosPrice(){
     try{
       const NP = Capacitor.Plugins.NativePurchases;
-      const d = await NP.getProducts({ productIdentifiers: [IOS_PRODUCT] });
-      const pr = d && d.products && d.products[0];
-      const el = document.getElementById('vcIosPrice'); if (pr && el) el.textContent = ' · ' + (pr.priceString || pr.price);
+      const ids = [IOS_PRODUCT, ...Object.values(IOS_PACKS)];
+      const d = await NP.getProducts({ productIdentifiers: ids });
+      (d && d.products || []).forEach(pr => {
+        const id = pr.identifier || pr.productIdentifier, txt = ' · ' + (pr.priceString || pr.price);
+        if (id === IOS_PRODUCT){ const el = document.getElementById('vcIosPrice'); if (el) el.textContent = txt; }
+        document.querySelectorAll('[data-ios-price="' + id + '"]').forEach(el => el.textContent = txt);
+      });
     }catch(e){}
   }
-  async function iosBuy(){
-    const btn = document.getElementById('vcIosPay'), m = document.getElementById('vcMsg');
+  // n: 1 — один звіт (працює й без входу), 5/10 — пакет у кабінет (потрібен вхід)
+  async function iosBuy(n){
+    n = Number(n) || 1;
+    const btn = document.getElementById(n > 1 ? 'vcIosPk' + n : 'vcIosPay'), m = document.getElementById('vcMsg');
     const say = t => { if (m){ m.className = 'msg show msg-err'; m.textContent = t; } };
     if (!last || !btn) return;
+    const s = await currentSession().catch(() => null);
+    if (n > 1 && !s) return login();
     btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'Відкриваємо App Store…';
     try{
       const NP = Capacitor.Plugins.NativePurchases;
-      const tx = await NP.purchaseProduct({ productIdentifier: IOS_PRODUCT, quantity: 1 });
+      const tx = await NP.purchaseProduct({ productIdentifier: n > 1 ? IOS_PACKS[n] : IOS_PRODUCT, quantity: 1 });
       if (!tx || !tx.jwsRepresentation) throw new Error('no_tx');
       btn.textContent = 'Готуємо звіт…';
+      const h = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON };
+      if (s) h.Authorization = 'Bearer ' + s.access_token;
       let d = null;
-      for (let i = 0; i < 3 && !(d && d.token); i++){
+      for (let i = 0; i < 3 && !(d && (d.token || d.credits)); i++){
         try{
-          const res = await fetch(SUPABASE_URL + '/functions/v1/iap-verify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON }, body: JSON.stringify({ jws: tx.jwsRepresentation, q: last.q }) });
+          const res = await fetch(SUPABASE_URL + '/functions/v1/iap-verify', { method: 'POST', headers: h, body: JSON.stringify({ jws: tx.jwsRepresentation, q: last.q }) });
           d = await res.json().catch(() => null);
         }catch(e){ await new Promise(r => setTimeout(r, 1500)); }
       }
-      if (!d || !d.token) throw new Error('verify');
+      if (!d || !(d.token || d.credits)) throw new Error('verify');
+      if (d.credits){
+        // кабінет: звіти зараховано в пакет — відкриваємо звіт з пакета, він збережеться в історії
+        try{ if (NP.finishTransaction) await NP.finishTransaction({ transactionId: tx.transactionId }); }catch(e){}
+        try{ track('purchase', { value: 0, currency: 'UAH', items: [{ item_name: n > 1 ? 'vehicle_pack' + n + '_ios' : 'vehicle_check_ios' }] }); }catch(e){}
+        cabLeft = d.left; isBroker = isBroker || false;
+        const cb = document.getElementById('vcCab'); if (cb) cb.style.display = '';
+        btn.disabled = false; btn.innerHTML = label;
+        return run();
+      }
       try{ if (NP.finishTransaction) await NP.finishTransaction({ transactionId: tx.transactionId }); }catch(e){}
       try{ const l = JSON.parse(localStorage.getItem('vcOrders') || '[]'); l.unshift({ t: d.token, q: last.q, at: Date.now() }); localStorage.setItem('vcOrders', JSON.stringify(l.slice(0, 30))); }catch(e){}
       try{ track('purchase', { value: 0, currency: 'UAH', items: [{ item_name: 'vehicle_check_ios' }] }); }catch(e){}
@@ -606,7 +636,7 @@ const VehicleCheck = (() => {
       '<p class="text-xs text-muted" style="margin:.5rem 0 0">WayForPay: Visa, Mastercard, Apple Pay, Google Pay. Звіт відкриється одразу після оплати й прийде на email.</p></div></div></div>';
   }
   // кабінет: кнопка залежить від залишку пакета й вибраної кількості
-  let cabLeft = 0;
+  let cabLeft = 0, isBroker = false;
   function cabButton(){
     const btn = document.getElementById('vcBtn'), note = document.getElementById('vcCabNote'); if (!btn) return;
     if (btn.dataset.admin) return;
@@ -828,6 +858,7 @@ const VehicleCheck = (() => {
       window.__vcLast = d;
     }catch(e){
       const t = e.message;
+      if (t === 'no_credits' || (t === 'server_error' && !isBroker)){ cabLeft = 0; const cb = document.getElementById('vcCab'); if (cb && !isBroker) cb.style.display = 'none'; return fail('У пакеті не лишилось звітів — купіть звіт або новий пакет нижче.'); }
       if (t === 'no_cabinet') return fail('Баланс є лише в кабінеті брокера чи перевізника — оплатіть карткою нижче.');
       if (t === 'balance') return fail('На балансі недостатньо коштів. Оплатіть карткою нижче або поповніть баланс у кабінеті.');
       if (t === 'unauthorized') return fail('Увійдіть у кабінет або оплатіть карткою нижче.');
@@ -905,5 +936,5 @@ const VehicleCheck = (() => {
   }
   function show(k){ const c = (window.__vcHist || [])[k]; if (c) openReport({ ...c.report, price: c.price }); }
 
-  return { addVin, iosBuy, iosWatch, isIOS, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
+  return { addVin, iosBuy, iosWatch, isIOS, login, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
 })();

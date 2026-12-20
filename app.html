@@ -42,6 +42,7 @@
   .cp-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px;text-decoration:none;color:var(--text)}
   .cp-item .st{font-size:12px;white-space:nowrap}
   @media (display-mode: standalone){ .ap-browser-only{display:none!important} }
+  .ios-app .ios-hide{display:none!important}
 </style>
 <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18171698074"></script>
 <script>
@@ -55,7 +56,7 @@
 <body class="ap">
 <header class="ap-top">
   <a class="ap-brand" href="/app">Номер<span>ОК</span></a>
-  <a class="btn btn-ghost btn-sm" id="apAcc" href="/vhid?next=%2Fapp"><i class="ti ti-user"></i>Увійти</a>
+  <a class="btn btn-ghost btn-sm" id="apAcc" href="#" onclick="window.dispatchEvent(new CustomEvent('nomerok:account'));return false"><i class="ti ti-user"></i>Увійти</a>
 </header>
 
 <main class="ap-main">
@@ -89,14 +90,37 @@
     <div id="cpRes" style="margin-top:12px"></div>
   </section>
 
-  <section class="ap-pane" id="pane-history">
-    <h1 class="ap-h">Історія</h1>
-    <p class="ap-sub">Останні перевірки на цьому пристрої та оплачені звіти.</p>
+  <section class="ap-pane" id="pane-account">
+    <h1 class="ap-h">Кабінет</h1>
+    <div id="acAuth" class="card" style="margin-bottom:12px;display:none">
+      <p class="text-sm text-muted" style="margin:0 0 .75rem;line-height:1.5">Увійдіть, щоб звіти зберігалися в кабінеті на всіх ваших пристроях, а пакети звітів були дешевшими. Перевіряти авто можна й без входу.</p>
+      <form id="acForm" autocomplete="on">
+        <div class="field"><label class="text-xs text-muted" for="acEmail">Email</label><input class="input" id="acEmail" type="email" autocomplete="username" inputmode="email" required></div>
+        <div class="field"><label class="text-xs text-muted" for="acPass">Пароль</label><input class="input" id="acPass" type="password" autocomplete="current-password" minlength="8" required></div>
+        <div class="msg" id="acMsg"></div>
+        <button class="btn btn-primary btn-block" type="submit" id="acGo"><i class="ti ti-login-2"></i><span>Увійти</span></button>
+      </form>
+      <p class="text-sm" style="margin:.75rem 0 0;text-align:center"><a href="#" id="acSwitch">Немає акаунта? Зареєструватися</a></p>
+      <p class="text-xs" style="margin:.5rem 0 0;text-align:center"><a href="#" id="acForgot">Забули пароль?</a></p>
+    </div>
+    <div id="acMe" style="display:none">
+      <div class="card" style="margin-bottom:12px">
+        <div class="spread" style="gap:10px;align-items:center"><div><div class="text-xs text-muted">Ви увійшли як</div><b id="acWho"></b></div>
+          <div style="text-align:right"><div class="text-xs text-muted">Звітів у пакеті</div><b id="acLeft" style="font-size:22px">0</b></div></div>
+        <div id="acPacks" style="margin-top:.9rem"></div>
+        <div class="msg" id="acPackMsg" style="margin-top:.5rem"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px"><div class="card-title">Мої звіти</div><div class="ap-recent" id="acChecks"><p class="text-sm text-muted" style="margin:0">Завантаження…</p></div></div>
+    </div>
     <div class="card" style="margin-bottom:12px"><div class="card-title">Оплачені звіти</div><div class="ap-recent" id="apPaid"></div></div>
     <div class="card" style="margin-bottom:12px"><div class="card-title">Нещодавні пошуки</div><div class="ap-recent" id="apRecent"></div></div>
-    <div class="card" id="apCab" style="display:none"><div class="card-title">Кабінет</div>
-      <p class="text-sm text-muted" style="margin:0 0 .75rem">Перевірки, оплачені з балансу, зберігаються в кабінеті.</p>
+    <div class="card ios-hide" id="apCab" style="display:none;margin-bottom:12px"><div class="card-title">Кабінет брокера на сайті</div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn btn-ghost btn-sm" href="/kabinet#vehicles"><i class="ti ti-car"></i>Перевірки авто</a><a class="btn btn-ghost btn-sm" href="/kabinet#checks"><i class="ti ti-shield-search"></i>Перевірки компаній</a></div></div>
+    <div id="acOut" style="display:none;margin-top:4px">
+      <button class="btn btn-ghost btn-block" type="button" id="acLogout"><i class="ti ti-logout"></i>Вийти</button>
+      <button class="btn btn-quiet btn-block" type="button" id="acDel" style="margin-top:8px;color:var(--red)"><i class="ti ti-trash"></i>Видалити акаунт</button>
+      <div class="msg" id="acDelMsg" style="margin-top:.5rem"></div>
+    </div>
     <p class="text-xs text-muted ap-browser-only" style="margin-top:1rem">Сайт: <a href="/">forwardcarua.com</a> · <a href="/kalkulyator-rozmytnennya">калькулятор розмитнення</a> · <a href="/reyestr-brokeriv">митні брокери</a></p>
   </section>
 </main>
@@ -105,7 +129,7 @@
   <button class="ap-tab" data-tab="auto"><i class="ti ti-car"></i>Авто</button>
   <button class="ap-tab" data-tab="company"><i class="ti ti-building"></i>Компанія</button>
   <button class="ap-tab" data-tab="carrier"><i class="ti ti-truck"></i>Перевізник</button>
-  <button class="ap-tab" data-tab="history"><i class="ti ti-history"></i>Історія</button>
+  <button class="ap-tab" data-tab="account"><i class="ti ti-user-circle"></i>Кабінет</button>
 </nav>
 
 <script src="/assets/js/config.js"></script>
@@ -125,10 +149,12 @@ const when = t => { const d = new Date(t); return d.toLocaleDateString('uk-UA', 
 // ---- вкладки ----
 const params = new URLSearchParams(location.search);
 function tab(name){
+  if (name === 'history') name = 'account';
+  if (!document.getElementById('pane-' + name)) name = 'auto';
   document.querySelectorAll('.ap-pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + name));
   document.querySelectorAll('.ap-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   store.set('apTab', name);
-  if (name === 'history') renderHistory();
+  if (name === 'account'){ renderHistory(); account(); }
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('.ap-tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -145,7 +171,7 @@ function renderHistory(){
   const paid = [...store.get('vcOrders', []).map(x => ({ href: '/zvit-avto?t=' + x.t, title: 'Авто ' + x.q, at: x.at })),
                 ...store.get('ccOrders', []).map(x => ({ href: '/zvit?t=' + x.t, title: 'Компанія, ЄДРПОУ ' + x.code, at: x.at }))].sort((a, b) => b.at - a.at);
   $('apPaid').innerHTML = paid.length ? paid.map(x => '<a href="' + esc(x.href) + '"><span><i class="ti ti-file-text"></i> ' + esc(x.title) + '</span><span class="t">' + when(x.at) + '</span></a>').join('')
-    : '<p class="text-sm text-muted" style="margin:0">Тут зʼявляться звіти, оплачені карткою на цьому пристрої.</p>';
+    : '<p class="text-sm text-muted" style="margin:0">Тут зʼявляться звіти, куплені на цьому пристрої без входу.</p>';
   const rec = store.get('apRecent', []);
   $('apRecent').innerHTML = rec.length ? rec.map((x, i) => '<a href="#" data-i="' + i + '"><span><i class="ti ' + TYPE[x.type][0] + '"></i> ' + esc(x.q) + (x.label ? ' <span class="text-xs text-muted">' + esc(x.label) + '</span>' : '') + '</span><span class="t">' + when(x.at) + '</span></a>').join('')
     : '<p class="text-sm text-muted" style="margin:0">Поки порожньо.</p>';
@@ -225,8 +251,106 @@ async function carrierSearch(){
 $('cpGo').onclick = carrierSearch;
 $('cpQ').addEventListener('keydown', e => { if (e.key === 'Enter') carrierSearch(); });
 
-// ---- кабінет ----
-(async () => { try{ const u = await currentUser(); if (u){ const a = $('apAcc'); a.href = '/kabinet'; a.innerHTML = '<i class="ti ti-user-circle"></i>Кабінет'; $('apCab').style.display = ''; } }catch(e){} })();
+// ---- кабінет застосунку: вхід/реєстрація покупця перевірок (без ролі брокера), пакети, звіти ----
+const IOS = !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios');
+const IOS_PACKS = { 5: 'com.forwardcarua.nomerok.pack5', 10: 'com.forwardcarua.nomerok.pack10' };
+let acMode = 'in';
+window.addEventListener('nomerok:account', () => tab('account'));
+function accBtn(u){ const a = $('apAcc'); a.innerHTML = u ? '<i class="ti ti-user-circle"></i>Кабінет' : '<i class="ti ti-user"></i>Увійти'; }
+const msg = (id, t, ok) => { const m = $(id); m.className = 'msg show ' + (ok ? 'msg-ok' : 'msg-err'); m.textContent = t; };
+async function account(){
+  let u = null; try{ u = await currentUser(); }catch(e){}
+  accBtn(u);
+  $('acAuth').style.display = u ? 'none' : ''; $('acMe').style.display = u ? '' : 'none'; $('acOut').style.display = u ? '' : 'none';
+  if (!u) return;
+  $('acWho').textContent = u.email || '';
+  try{ const b = await getMyBroker(); $('apCab').style.display = b ? '' : 'none'; }catch(e){}
+  const sb = await sbReady();
+  try{ const { data } = await sb.from('vehicle_credits').select('total, used'); $('acLeft').textContent = (data || []).reduce((a, x) => a + x.total - x.used, 0); }catch(e){}
+  $('acPacks').innerHTML = IOS ? '<div class="text-xs text-muted" style="margin-bottom:.4rem">Купити пакет звітів (використовуйте для будь-яких авто):</div><div class="row" style="gap:8px">' +
+      Object.keys(IOS_PACKS).map(n => '<button class="btn btn-primary btn-sm" style="flex:1" data-pack="' + n + '"><i class="ti ti-package"></i>' + n + ' звітів<span data-ios-price="' + IOS_PACKS[n] + '"></span></button>').join('') + '</div>'
+    : '<div class="text-xs text-muted">Пакет звітів можна купити карткою на сторінці перевірки будь-якого авто.</div>';
+  $('acPacks').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => buyPack(+b.dataset.pack, b));
+  if (IOS) packPrices();
+  try{
+    const { data } = await sb.from('vehicle_checks').select('id, created_at, q, price, report').order('created_at', { ascending: false }).limit(100);
+    const list = data || []; window.__vcHist = list;
+    $('acChecks').innerHTML = list.length ? list.map((c, k) => { const v = (c.report || {}).vehicle || {};
+      return '<a href="#" data-k="' + k + '"><span><i class="ti ti-file-text"></i> <b>' + esc(c.q) + '</b> <span class="text-xs text-muted">' + esc([v.brand, v.model].filter(Boolean).join(' ')) + (v.year ? ', ' + esc(v.year) : '') + '</span></span><span class="t">' + when(c.created_at) + '</span></a>'; }).join('')
+      : '<p class="text-sm text-muted" style="margin:0">Тут будуть звіти, відкриті з кабінету. Знайдіть авто на вкладці «Авто».</p>';
+    $('acChecks').querySelectorAll('[data-k]').forEach(a => a.onclick = e => { e.preventDefault(); VehicleCheck.show(+a.dataset.k); });
+  }catch(e){ $('acChecks').innerHTML = '<p class="text-sm text-muted" style="margin:0">Не вдалося завантажити звіти.</p>'; }
+}
+async function packPrices(){
+  try{ const d = await Capacitor.Plugins.NativePurchases.getProducts({ productIdentifiers: Object.values(IOS_PACKS) });
+    (d && d.products || []).forEach(pr => document.querySelectorAll('[data-ios-price="' + (pr.identifier || pr.productIdentifier) + '"]').forEach(el => el.textContent = ' · ' + (pr.priceString || pr.price))); }catch(e){}
+}
+async function buyPack(n, btn){
+  const label = btn.innerHTML; btn.disabled = true; btn.textContent = 'App Store…'; $('acPackMsg').className = 'msg';
+  try{
+    const NP = Capacitor.Plugins.NativePurchases;
+    const tx = await NP.purchaseProduct({ productIdentifier: IOS_PACKS[n], quantity: 1 });
+    if (!tx || !tx.jwsRepresentation) throw new Error('no_tx');
+    const s = await currentSession(); let d = null;
+    for (let i = 0; i < 3 && !(d && d.credits); i++){
+      try{ const r = await fetch(SUPABASE_URL + '/functions/v1/iap-verify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ jws: tx.jwsRepresentation }) }); d = await r.json().catch(() => null); }
+      catch(e){ await new Promise(r => setTimeout(r, 1500)); }
+    }
+    if (!d || !d.credits) throw new Error('verify');
+    try{ if (NP.finishTransaction) await NP.finishTransaction({ transactionId: tx.transactionId }); }catch(e){}
+    $('acLeft').textContent = d.left; msg('acPackMsg', 'Готово: +' + d.credits + ' звітів у пакеті. Відкривайте звіти на вкладці «Авто».', true);
+  }catch(e){
+    const t = String(e && (e.message || e.code) || '');
+    if (!/cancel/i.test(t)) msg('acPackMsg', t === 'verify' ? 'Оплату отримано, але пакет не зарахувався. Напишіть нам у Telegram @Dimakrykun95 — зарахуємо вручну.' : 'Покупка не вдалася. Спробуйте ще раз.');
+  }
+  btn.disabled = false; btn.innerHTML = label;
+}
+function setMode(m){
+  acMode = m;
+  $('acGo').querySelector('span').textContent = m === 'up' ? 'Зареєструватися' : 'Увійти';
+  $('acSwitch').textContent = m === 'up' ? 'Вже є акаунт? Увійти' : 'Немає акаунта? Зареєструватися';
+  $('acPass').autocomplete = m === 'up' ? 'new-password' : 'current-password';
+  $('acMsg').className = 'msg';
+}
+$('acSwitch').onclick = e => { e.preventDefault(); setMode(acMode === 'up' ? 'in' : 'up'); };
+$('acForgot').onclick = async e => {
+  e.preventDefault();
+  try{ await resetPassword($('acEmail').value.trim()); msg('acMsg', 'Надіслали лист для зміни пароля на ' + $('acEmail').value.trim() + '.', true); }
+  catch(x){ msg('acMsg', x.message || 'Вкажіть email вище й натисніть ще раз.'); }
+};
+$('acForm').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('acEmail').value.trim().toLowerCase(), pass = $('acPass').value, b = $('acGo');
+  b.disabled = true;
+  try{
+    if (acMode === 'up'){
+      await signUp({ email, password: pass, role: 'client' });
+      const s = await currentSession();
+      if (!s){ try{ await signIn(email, pass); }catch(x){ msg('acMsg', 'Акаунт створено. Підтвердіть email за посиланням у листі, потім увійдіть.', true); b.disabled = false; setMode('in'); return; } }
+      try{ track('sign_up', { method: 'app' }); }catch(x){}
+    } else await signIn(email, pass);
+    $('acPass').value = '';
+    await account();
+    if (document.querySelector('.vc-buy') && $('vcQ') && $('vcQ').value){ tab('auto'); $('vcGo').click(); }   // повертаємось до авто, яке шукали
+  }catch(x){ msg('acMsg', x.message || 'Не вдалося увійти. Перевірте email і пароль.'); }
+  b.disabled = false;
+};
+$('acLogout').onclick = async () => { try{ await signOut(); }catch(e){} window.__vcHist = []; await account(); };
+let delArmed = false;
+$('acDel').onclick = async () => {
+  const b = $('acDel');
+  if (!delArmed){ delArmed = true; b.innerHTML = '<i class="ti ti-alert-triangle"></i>Натисніть ще раз — акаунт і звіти буде видалено назавжди'; setTimeout(() => { delArmed = false; b.innerHTML = '<i class="ti ti-trash"></i>Видалити акаунт'; }, 6000); return; }
+  b.disabled = true;
+  try{
+    const s = await currentSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/account-delete', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + (s && s.access_token) }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (d.ok){ try{ await signOut(); }catch(e){} msg('acDelMsg', 'Акаунт видалено.', true); await account(); }
+    else msg('acDelMsg', d.error === 'has_cabinet' ? 'Це акаунт брокера чи перевізника з оплатами й заявками — напишіть нам у Telegram @Dimakrykun95, видалимо вручну.' : 'Не вдалося видалити. Спробуйте пізніше.');
+  }catch(e){ msg('acDelMsg', 'Не вдалося видалити. Спробуйте пізніше.'); }
+  b.disabled = false; delArmed = false; b.innerHTML = '<i class="ti ti-trash"></i>Видалити акаунт';
+};
+(async () => { try{ accBtn(await currentUser()); }catch(e){} })();
 
 // ---- встановлення ----
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
