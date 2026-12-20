@@ -37,6 +37,24 @@ jobs:
           miss=""; for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM; do [ -n "${!v}" ] || miss="$miss $v"; done
           [ -z "$miss" ] || { echo "::error::Не задано секрети:$miss (TEAM = APPLE_TEAM_ID)"; exit 1; }
           mkdir -p ~/private_keys && printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+      - name: Діагностика акаунта (пристрої, bundle id)
+        if: ${{ inputs.testflight }}
+        env: { ASC_KEY_ID: "${{ secrets.ASC_KEY_ID }}", ASC_ISSUER_ID: "${{ secrets.ASC_ISSUER_ID }}" }
+        run: |
+          pip3 install -q pyjwt cryptography --break-system-packages 2>/dev/null || pip3 install -q pyjwt cryptography
+          python3 - <<'PY'
+          import jwt, time, os, json, urllib.request
+          k=open(os.path.expanduser(f"~/private_keys/AuthKey_{os.environ['ASC_KEY_ID']}.p8")).read()
+          t=jwt.encode({"iss":os.environ['ASC_ISSUER_ID'],"iat":int(time.time()),"exp":int(time.time())+600,"aud":"appstoreconnect-v1"},k,algorithm="ES256",headers={"kid":os.environ['ASC_KEY_ID']})
+          def g(u):
+              r=urllib.request.Request("https://api.appstoreconnect.apple.com"+u,headers={"Authorization":"Bearer "+t})
+              try: return json.load(urllib.request.urlopen(r))
+              except Exception as e: return {"error":str(e)}
+          d=g("/v1/devices?limit=50"); print("devices:",[(x["attributes"]["name"],x["attributes"]["platform"],x["attributes"]["status"]) for x in d.get("data",[])], d.get("error",""))
+          b=g("/v1/bundleIds?filter[identifier]=com.forwardcarua.nomerok"); print("bundle:",[x["attributes"]["identifier"] for x in b.get("data",[])], b.get("error",""))
+          c=g("/v1/certificates?limit=50"); print("certs:",[(x["attributes"]["certificateType"],x["attributes"]["displayName"]) for x in c.get("data",[])], c.get("error",""))
+          a=g("/v1/apps?filter[bundleId]=com.forwardcarua.nomerok"); print("apps:",[(x["id"],x["attributes"]["name"]) for x in a.get("data",[])], a.get("error",""))
+          PY
       - name: Архів і TestFlight
         if: ${{ inputs.testflight }}
         env:
