@@ -8,7 +8,8 @@
 // і повертаємо token → застосунок відкриває /zvit-avto?t=token (звіт будується при першому відкритті, як після WayForPay).
 // Секрети: APPLE_APP_ID (числовий Apple ID застосунку з App Store Connect; потрібен для продакшн-транзакцій).
 // Деплой без verify_jwt: покупця ідентифікує підписана Apple транзакція.
-import { SignedDataVerifier, Environment } from "npm:@apple/app-store-server-library@1";
+import * as x509 from "npm:@peculiar/x509@1.12.3";
+x509.cryptoProvider.set(crypto);
 
 const BUNDLE = "com.forwardcarua.nomerok";
 const PRODUCTS: Record<string, number> = { "com.forwardcarua.nomerok.report": 1, "com.forwardcarua.nomerok.pack5": 5, "com.forwardcarua.nomerok.pack10": 10 };
@@ -33,23 +34,36 @@ function parseQ(raw: string): string | null {
   return /^[0-9А-ЯІЇЄA-Z]{4,10}$/.test(p) && /\d/.test(p) ? p : null;
 }
 
-let roots: Uint8Array[] | null = null;
-async function appleRoots() {
-  if (roots) return roots;
-  const urls = ["https://www.apple.com/certificateauthority/AppleRootCA-G3.cer", "https://www.apple.com/certificateauthority/AppleRootCA-G2.cer", "https://www.apple.com/appleca/AppleIncRootCertificate.cer"];
-  roots = await Promise.all(urls.map(async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer())));
-  return roots;
+// Перевірка JWS транзакції StoreKit 2 власними засобами (WebCrypto + @peculiar/x509): бібліотека Apple
+// в Edge Runtime падає на crypto.X509Certificate.toString. Перевіряємо: x5c = [leaf, intermediate, root],
+// root побайтово = Apple Root CA G3, підписи ланцюжка, OID-и Apple на сертифікатах, строк дії, підпис ES256.
+const b64d = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+const same = (a: ArrayBuffer, b: ArrayBuffer) => { const x = new Uint8Array(a), y = new Uint8Array(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
+let rootG3: x509.X509Certificate | null = null;
+async function appleRoot() {
+  if (!rootG3) rootG3 = new x509.X509Certificate(new Uint8Array(await (await fetch("https://www.apple.com/certificateauthority/AppleRootCA-G3.cer")).arrayBuffer()));
+  return rootG3;
 }
 async function verify(jws: string) {
-  const r = await appleRoots();
-  const appId = Number(Deno.env.get("APPLE_APP_ID") || 0) || undefined;
-  const tries: [Environment, number | undefined][] = [[Environment.PRODUCTION, appId], [Environment.SANDBOX, undefined]];
-  let last: unknown = null;
-  for (const [env, id] of tries) {
-    if (env === Environment.PRODUCTION && !id) continue;
-    try { return await new SignedDataVerifier(r as any, true, env, BUNDLE, id).verifyAndDecodeTransaction(jws); } catch (e) { last = e; }
-  }
-  throw last ?? new Error("verify_failed");
+  const [h, p, s] = jws.split(".");
+  const head = JSON.parse(new TextDecoder().decode(b64d(h)));
+  if (head.alg !== "ES256" || !Array.isArray(head.x5c) || head.x5c.length !== 3) throw new Error("bad_header");
+  const [leaf, mid, root] = head.x5c.map((c: string) => new x509.X509Certificate(b64d(c)));
+  const apple = await appleRoot();
+  if (!same(root.rawData, apple.rawData)) throw new Error("bad_root");
+  if (!(await mid.verify({ publicKey: apple.publicKey, signatureOnly: true }))) throw new Error("bad_mid_sig");
+  if (!(await leaf.verify({ publicKey: mid.publicKey, signatureOnly: true }))) throw new Error("bad_leaf_sig");
+  if (!leaf.getExtension("1.2.840.113635.100.6.11.1") || !mid.getExtension("1.2.840.113635.100.6.2.1")) throw new Error("bad_oid");
+  const now = new Date();
+  for (const c of [leaf, mid]) if (now < c.notBefore || now > c.notAfter) throw new Error("expired");
+  const key = await leaf.publicKey.export({ name: "ECDSA", namedCurve: "P-256" }, ["verify"]);
+  const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b64d(s), new TextEncoder().encode(`${h}.${p}`));
+  if (!ok) throw new Error("bad_sig");
+  const t = JSON.parse(new TextDecoder().decode(b64d(p)));
+  // продакшн-покупки — лише нашого застосунку (APPLE_APP_ID); Sandbox/TestFlight — без appAppleId
+  const appId = Number(Deno.env.get("APPLE_APP_ID") || 0);
+  if (t.environment === "Production" && appId && Number(t.appAppleId) !== appId) throw new Error("bad_app");
+  return t;
 }
 
 Deno.serve(async (req) => {
