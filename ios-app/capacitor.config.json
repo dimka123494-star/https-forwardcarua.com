@@ -4,7 +4,11 @@
   "webDir": "www",
   "server": {
     "url": "https://forwardcarua.com/app",
-    "allowNavigation": ["forwardcarua.com", "*.forwardcarua.com", "ecdfpqhbaqjqurzedunh.supabase.co"],
+    "allowNavigation": [
+      "forwardcarua.com",
+      "*.forwardcarua.com",
+      "ecdfpqhbaqjqurzedunh.supabase.co"
+    ],
     "errorPath": "offline.html"
   },
   "ios": {
@@ -13,8 +17,22 @@
     "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#0F2942", "showSpinner": false },
-    "StatusBar": { "style": "DARK", "backgroundColor": "#0F2942" },
-    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#0F2942",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0F2942",
+      "overlaysWebView": false
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
   }
 }
