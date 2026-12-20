@@ -66,7 +66,7 @@
     <h1 class="ap-h">Перевірка авто</h1>
     <p class="ap-sub">За номерним знаком або VIN: історія реєстрацій МВС, зміни власника, ввезення, розшук. Коротка довідка — безкоштовно.</p>
     <div id="vcMount"></div>
-    <a class="card card-hover" href="/podatok-prodazh-avto" style="display:flex;gap:12px;align-items:center;color:inherit;margin-top:12px;padding:12px 14px"><i class="ti ti-receipt-tax" style="font-size:22px;color:var(--amber)"></i><span><b>Продаєте авто в 2027 році?</b><br><span class="text-sm text-muted">Перевірте правило 183 днів: чи буде податок і з якої дати продати без нього.</span></span></a>
+    <a class="card card-hover ios-hide" href="/podatok-prodazh-avto" style="display:flex;gap:12px;align-items:center;color:inherit;margin-top:12px;padding:12px 14px"><i class="ti ti-receipt-tax" style="font-size:22px;color:var(--amber)"></i><span><b>Продаєте авто в 2027 році?</b><br><span class="text-sm text-muted">Перевірте правило 183 днів: чи буде податок і з якої дати продати без нього.</span></span></a>
   </section>
 
   <section class="ap-pane" id="pane-company">
@@ -121,7 +121,8 @@
       <button class="btn btn-quiet btn-block" type="button" id="acDel" style="margin-top:8px;color:var(--red)"><i class="ti ti-trash"></i>Видалити акаунт</button>
       <div class="msg" id="acDelMsg" style="margin-top:.5rem"></div>
     </div>
-    <p class="text-xs text-muted ap-browser-only" style="margin-top:1rem">Сайт: <a href="/">forwardcarua.com</a> · <a href="/kalkulyator-rozmytnennya">калькулятор розмитнення</a> · <a href="/reyestr-brokeriv">митні брокери</a></p>
+    <div class="card" style="margin-top:12px"><div class="card-title">Інші сервіси на сайті</div><p class="text-xs text-muted" style="margin:0 0 .5rem">Відкриваються в браузері.</p><div class="ap-recent"><a href="/rmpd" target="_blank" rel="noopener"><span><i class="ti ti-truck-delivery"></i> RMPD — реєстрація перевезення в Польщі</span><i class="ti ti-external-link"></i></a><a href="/sent" target="_blank" rel="noopener"><span><i class="ti ti-file-certificate"></i> SENT — польська система моніторингу</span><i class="ti ti-external-link"></i></a><a href="/cmr-nakladna" target="_blank" rel="noopener"><span><i class="ti ti-file-text"></i> CMR-накладна онлайн</span><i class="ti ti-external-link"></i></a><a href="/kalkulyator-rozmytnennya" target="_blank" rel="noopener"><span><i class="ti ti-calculator"></i> Калькулятор розмитнення</span><i class="ti ti-external-link"></i></a></div></div>
+    <p class="text-xs text-muted ap-browser-only ios-hide" style="margin-top:1rem">Сайт: <a href="/">forwardcarua.com</a> · <a href="/kalkulyator-rozmytnennya">калькулятор розмитнення</a> · <a href="/reyestr-brokeriv">митні брокери</a></p>
   </section>
 </main>
 

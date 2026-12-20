@@ -230,6 +230,33 @@ document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySele
   var st = document.createElement('style');
   st.textContent = '.ios-app #ccCard,.ios-app .web-only,.ios-app [onclick*="payCard"],.ios-app [onclick*="topup"],.ios-app [onclick*="expertPay"],.ios-app [onclick*="buyPack"]{display:none!important}';
   st.textContent += 'html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}';
+  // застосунок — лише перевірки: без меню й підвалу сайту, без переходів на розмитнення/каталог
+  st.textContent += '.ios-app nav.nav,.ios-app footer.footer,.ios-app .vc-next,.ios-app .ios-hide{display:none!important}' +
+    '.ios-appbar{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0F2942;color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}' +
+    '.ios-appbar a,.ios-appbar button{color:#fff;background:none;border:0;font:inherit;font-size:16px;font-weight:600;text-decoration:none;display:flex;align-items:center;gap:4px;padding:6px 4px}' +
+    '.ios-appbar b span{color:#F59E0B}';
+  // сторінки поза /app (звіт, сторінка авто, перевізник, компанія): своя панель «Назад» / «НомерОК»
+  var APP_RE = /^\/(app|zvit-avto|zvit|avto\/|perevizhnyk\/|c\/)/;
+  if (!/^\/app(\.html)?$/.test(location.pathname)){
+    document.documentElement.classList.add('ios-sub');
+    var bar = function(){ if (document.querySelector('.ios-appbar')) return;
+      var d = document.createElement('div'); d.className = 'ios-appbar no-print';
+      d.innerHTML = '<button type="button" id="iosBack" aria-label="Назад">‹ Назад</button><b>Номер<span>ОК</span></b><a href="/app" aria-label="На головну">Головна</a>';
+      document.body.appendChild(d);
+      document.getElementById('iosBack').onclick = function(){ var r = document.referrer || ''; if (history.length > 1 && r.indexOf(location.origin) === 0) history.back(); else location.href = '/app'; };
+    };
+    if (document.body) bar(); else document.addEventListener('DOMContentLoaded', bar);
+  }
+  // посилання на інші розділи сайту не відкриваємо всередині застосунку — лише в Safari
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null; if (!a) return;
+    var h = a.getAttribute('href') || ''; if (!h || h.charAt(0) === '#' || /^(javascript|mailto|tel|sms):/i.test(h)) return;
+    var u; try{ u = new URL(h, location.href); }catch(x){ return; }
+    if (u.origin !== location.origin) return;            // зовнішні сайти — як і були (target=_blank → Safari)
+    if (u.pathname === '/' || u.pathname === '') { e.preventDefault(); location.href = '/app'; return; }
+    if (APP_RE.test(u.pathname)) return;
+    e.preventDefault(); window.open(u.href, '_blank');
+  }, true);
   (document.head || document.documentElement).appendChild(st);
   // застосунок: без масштабування (жест і автозум на полях)
   try{ var vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); }catch(e){}
