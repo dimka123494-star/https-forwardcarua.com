@@ -229,7 +229,10 @@ document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySele
   document.documentElement.classList.add('ios-app');
   var st = document.createElement('style');
   st.textContent = '.ios-app #ccCard,.ios-app .web-only,.ios-app [onclick*="payCard"],.ios-app [onclick*="topup"],.ios-app [onclick*="expertPay"],.ios-app [onclick*="buyPack"]{display:none!important}';
+  st.textContent += 'html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}';
   (document.head || document.documentElement).appendChild(st);
+  // застосунок: без масштабування (жест і автозум на полях)
+  try{ var vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); }catch(e){}
   // тап по сповіщенню про авто → відкриваємо перевірку цього авто
   try{ var PN = Capacitor.Plugins.PushNotifications; if (PN) PN.addListener('pushNotificationActionPerformed', function(a){ var u = a && a.notification && a.notification.data && a.notification.data.url; if (u && /^https:\/\/forwardcarua\.com\//.test(u)) location.href = u; }); }catch(e){}
 } }catch(e){} })();
