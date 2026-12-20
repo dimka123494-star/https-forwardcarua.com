@@ -261,5 +261,5 @@ document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySele
   // застосунок: без масштабування (жест і автозум на полях)
   try{ var vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); }catch(e){}
   // тап по сповіщенню про авто → відкриваємо перевірку цього авто
-  try{ var PN = Capacitor.Plugins.PushNotifications; if (PN) PN.addListener('pushNotificationActionPerformed', function(a){ var u = a && a.notification && a.notification.data && a.notification.data.url; if (u && /^https:\/\/forwardcarua\.com\//.test(u)) location.href = u; }); }catch(e){}
+  try{ var PN = Capacitor.Plugins.PushNotifications; if (PN) PN.addListener('pushNotificationActionPerformed', function(a){ var u = a && a.notification && a.notification.data && a.notification.data.url; if (u && /^https:\/\/forwardcarua\.com\//.test(u)){ var m = u.match(/\/perevirka-avto\?q=([^&#]+)/); location.href = m ? '/app?q=' + m[1] : u; } }); }catch(e){}
 } }catch(e){} })();
