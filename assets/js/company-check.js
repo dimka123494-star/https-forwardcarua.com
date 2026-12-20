@@ -328,7 +328,7 @@ const CompanyCheck = (() => {
         margin: [10, 10, 12, 10], filename: (only ? 'vytyag-yedr-' : 'analiz-kompanii-') + (r.code || '') + '.pdf',
         image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.card', '.msg', '.cc-f', 'h3', 'tr'] },
-      }).from(doc).save();
+      }).from(doc).outputPdf('blob').then(b => window.saveFile(b, (only ? 'vytyag-yedr-' : 'analiz-kompanii-') + (r.code || '') + '.pdf'));
       try{ track('company_pdf', { code: r.code, kind: only ? 'extract' : 'report' }); }catch(e){}
     }catch(e){ window.print(); }
     finally{ wrap.remove(); if (btn){ btn.disabled = false; btn.innerHTML = label; } }

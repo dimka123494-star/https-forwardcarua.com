@@ -725,9 +725,7 @@ const VehicleCheck = (() => {
       if (typeof qrcode !== 'function') await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
       const q = qrcode(0, 'M'); q.addData(verifyUrl(r)); q.make();
       const blob = await PdfSnap.blob(pdfHtml(r, q.createDataURL(6, 2)));
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'Zvit-avto-' + String(r.q).replace(/[^\p{L}\p{N}]+/gu, '') + '.pdf';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      await window.saveFile(blob, 'Zvit-avto-' + String(r.q).replace(/[^\p{L}\p{N}]+/gu, '') + '.pdf');
       try{ track('vehicle_pdf', {}); }catch(e){}
     }catch(e){ alert('Не вдалося сформувати PDF. Спробуйте ще раз.'); }
     finally{ if (btn){ btn.disabled = false; btn.innerHTML = label; } }

@@ -263,3 +263,17 @@ document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySele
   // тап по сповіщенню про авто → відкриваємо перевірку цього авто
   try{ var PN = Capacitor.Plugins.PushNotifications; if (PN) PN.addListener('pushNotificationActionPerformed', function(a){ var u = a && a.notification && a.notification.data && a.notification.data.url; if (u && /^https:\/\/forwardcarua\.com\//.test(u)){ var m = u.match(/\/perevirka-avto\?q=([^&#]+)/); location.href = m ? '/app?q=' + m[1] : u; } }); }catch(e){}
 } }catch(e){} })();
+
+// Збереження файлу (PDF, vCard, PNG): на сайті — звичайне завантаження; у iOS-застосунку WKWebView не вміє
+// завантажувати blob, тому пишемо файл у кеш (Filesystem) і відкриваємо меню «Поділитися» (Зберегти у Файли, Telegram, друк)
+window.saveFile = async function(blob, name){
+  var P = window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins;
+  if (P && P.Filesystem && P.Share){
+    var b64 = await new Promise(function(ok, no){ var fr = new FileReader(); fr.onload = function(){ ok(String(fr.result).split(',')[1]); }; fr.onerror = no; fr.readAsDataURL(blob); });
+    var w = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
+    try{ await P.Share.share({ title: name, files: [w.uri] }); }catch(e){ if (!/cancel/i.test(String(e && (e.message || e)))) throw e; }
+    return;
+  }
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 30000);
+};
