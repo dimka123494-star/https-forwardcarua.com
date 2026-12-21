@@ -47,6 +47,7 @@
 /v/*             /vizytka.html       200
 /d/*             /dovidka.html       200
 /terms           /terms.html         200
+/nomerok-privacy /nomerok-privacy.html 200
 /admin           /admin.html         200
 /cmr             /cmr.html           200
 /delegowanie     /delegowanie.html   200
