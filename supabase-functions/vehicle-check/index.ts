@@ -265,6 +265,78 @@ async function vinDecode(vin: string | null, regYear: number | null, full: boole
     transmission: [g("TransmissionStyle"), g("TransmissionSpeeds") ? g("TransmissionSpeeds") + " ст." : null].filter(Boolean).join(", ") || null,
     doors: g("Doors"), seats: g("Seats"), plant: g("PlantCompanyName"), wmi: vin.slice(0, 3) };
 }
+const NH = "https://api.nhtsa.gov";
+async function nhGet(url: string) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error("nhtsa " + r.status);
+  return await r.json();
+}
+async function safetyUS(veh: any, vi: any) {
+  const year = Number(vi?.model_year || veh.year) || 0;
+  const make = String(vi?.make || veh.brand || "").trim(), model0 = String(vi?.model || veh.model || "").trim();
+  if (!year || !make || !model0) return null;
+  const key = `nhtsa:${make}:${model0}:${year}`.toUpperCase();
+  const hit = await cacheGet(key, 30);
+  if (hit !== undefined) return hit;
+  const variants = [...new Set([model0, model0.replace(/\s+/g, ""), model0.split(/\s+/)[0]])];
+  let out: any = null;
+  try {
+    for (const model of variants) {
+      const q = `make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&modelYear=${year}`;
+      const [rc, cp, rt] = await Promise.all([
+        nhGet(`${NH}/recalls/recallsByVehicle?${q}`).catch(() => null),
+        nhGet(`${NH}/complaints/complaintsByVehicle?${q}`).catch(() => null),
+        nhGet(`${NH}/SafetyRatings/modelyear/${year}/make/${encodeURIComponent(make)}/model/${encodeURIComponent(model)}`).catch(() => null)]);
+      const recalls = (rc?.results ?? []).map((x: any) => ({ id: x.NHTSACampaignNumber, date: x.ReportReceivedDate ? String(x.ReportReceivedDate).slice(0, 10).split("/").reverse().join("-") : null,
+        component: x.Component ?? null, summary: x.Summary ?? null, remedy: x.Remedy ?? null }));
+      const cl = cp?.results ?? [];
+      const complaints = cl.length ? { total: cl.length, crash: cl.filter((x: any) => x.crash).length, fire: cl.filter((x: any) => x.fire).length,
+        injuries: cl.reduce((a: number, x: any) => a + (Number(x.numberOfInjuries) || 0), 0),
+        top: Object.entries(cl.flatMap((x: any) => String(x.components || "").split(",").map((c) => c.trim()).filter(Boolean))
+          .reduce((a: any, c: string) => (a[c] = (a[c] || 0) + 1, a), {})).sort((a: any, b: any) => b[1] - a[1]).slice(0, 3).map(([c, n]) => ({ component: c, n })) } : null;
+      let rating: any = null;
+      const vid = rt?.Results?.[0]?.VehicleId;
+      if (vid) {
+        const d = await nhGet(`${NH}/SafetyRatings/VehicleId/${vid}`).catch(() => null);
+        const x = d?.Results?.[0];
+        const st = (v: any) => (/^\d$/.test(String(v)) ? Number(v) : null);
+        if (x && st(x.OverallRating)) rating = { overall: st(x.OverallRating), front: st(x.OverallFrontCrashRating), side: st(x.OverallSideCrashRating), rollover: st(x.RolloverRating), title: x.VehicleDescription ?? null };
+      }
+      if (recalls.length || complaints || rating) { out = { make, model, year, recalls: recalls.slice(0, 20), recalls_total: recalls.length, complaints, rating }; break; }
+    }
+    if (!out) out = { make, model: model0, year, recalls: [], recalls_total: 0, complaints: null, rating: null, none: true };
+    await cacheSet(key, out);
+  } catch (e) {
+    console.error("nhtsa:", String(e));
+    return null;
+  }
+  return out;
+}
+// історія пробігу з оголошень (наше + архів): за датою; падіння більше ніж на 3 тис. км — ознака скручування
+function mileageHistory(ria: any) {
+  const ads = [ria?.ad, ...(ria?.history ?? [])].filter((a: any) => a && a.mileage_k != null && a.added);
+  const pts = ads.map((a: any) => ({ date: String(a.added).slice(0, 10), km: Number(a.mileage_k), usd: a.usd ?? null, src: "AUTO.RIA" }))
+    .sort((a: any, b: any) => a.date.localeCompare(b.date));
+  const uniq = pts.filter((p: any, i: number) => !i || p.date !== pts[i - 1].date || p.km !== pts[i - 1].km);
+  let rollback: any = null, max = -1, maxAt = "";
+  for (const p of uniq) { if (max >= 0 && p.km < max - 3) rollback = rollback || { from: max, to: p.km, from_date: maxAt, to_date: p.date }; if (p.km > max) { max = p.km; maxAt = p.date; } }
+  return { points: uniq, rollback };
+}
+// вердикт: червоний — розшук або скручений пробіг; жовтий — те, що варто перевірити; зелений — нічого з цього
+function verdictOf(r: any) {
+  const red: string[] = [], yellow: string[] = [];
+  if (r.wanted?.found) red.push("Авто в базі розшуку МВС");
+  if (r.mileage?.rollback) red.push(`Пробіг в оголошеннях зменшився: ${r.mileage.rollback.from} → ${r.mileage.rollback.to} тис. км`);
+  const ads = [r.ria?.ad, ...(r.ria?.history ?? [])].filter(Boolean);
+  if (ads.some((a: any) => a.cond?.dtp === "mentioned")) yellow.push("У оголошенні продавець згадує ДТП, фарбування чи кузовний ремонт");
+  if (ads.some((a: any) => a.cond?.repair)) yellow.push("В оголошенні: авто потребує ремонту або не на ходу");
+  if (r.deregistered) yellow.push("Авто зняте з обліку");
+  if ((r.owner_changes ?? 0) >= 4) yellow.push(`Часта зміна власників: ${r.owner_changes}`);
+  if ((r.history ?? []).some((h: any) => h.owner === "юридична особа")) yellow.push("Авто було на юридичній особі (компанія, лізинг, таксі тощо)");
+  if (r.imported && Date.now() - new Date(r.imported).getTime() < 183 * 864e5) yellow.push("Ввезене менше ніж пів року тому — історію за кордоном перевірте окремо");
+  if ((r.safety?.recalls_total ?? 0) > 0) yellow.push(`Для цієї моделі були відкличні кампанії в США: ${r.safety.recalls_total} — уточніть у дилера за VIN`);
+  return { level: red.length ? "red" : yellow.length ? "yellow" : "green", reasons: [...red, ...yellow] };
+}
 // екологічний клас — орієнтовно, за роком випуску (у реєстрі МВС його немає)
 function euroClass(fuel: string | null, year: number | null) {
   const f = String(fuel || "").toUpperCase();
@@ -324,7 +396,22 @@ async function riaParams(omni: string) {
   if (!chips.length) return null;
   const pick = (e: string) => chips.find((c: any) => c.entity === e)?.name ?? null;
   return { mileage: pick("mileage"), modification: pick("modificationId"), generation: pick("generationId"), gearbox: pick("gearBoxId"), drive: pick("driveId"),
-    color: pick("colorId"), region: pick("stateId"), notice: d?.noticeData?.[0]?.noticeString ?? null, search_url: d?.chipsData?.link?.url ?? null };
+    color: pick("colorId"), region: pick("stateId"), notice: d?.noticeData?.[0]?.noticeString ?? null, search_url: d?.chipsData?.link?.url ?? null,
+    import_country: (pick("matched_country") || "").replace(/^Країна пригону\s*/i, "") || null };
+}
+// стан авто з оголошення: що продавець сам написав про ДТП / ремонт; заперечення («не бита», «без ДТП») не рахуємо
+function adCond(m: any) {
+  const t = String(m?.autoData?.description ?? "").toLowerCase().replace(/\s+/g, " ");
+  const neg = (i: number) => /(^|[\s,.(])(не|без|ні|жодн\w*|не був\w*( у| в)?|не була( у| в)?|не мала?)\s*$/.test(t.slice(Math.max(0, i - 22), i));
+  let dtp = false, denied = false;
+  for (const mm of t.matchAll(/дтп|б[иі]т(а|ий|ої|ого|у|і)(?![а-яіїєґ])|після удару|тотал|відновлен\w* після|кузовн\w* ремонт|фарбован\w*|підфарбован\w*|пофарбован\w*/g)) {
+    const at = mm.index ?? 0, after = t.slice(at + mm[0].length, at + mm[0].length + 24);
+    if (neg(at) || /^\s*(не\s+(був|була|було|потрапля\w*|бра\w*)|немає|відсутн\w*|ніколи не)/.test(after)) denied = true; else dtp = true;
+  }
+  const repair = /не на ходу|потребує ремонту|на запчастини|під відновлення|після потопу|утоплен/.test(t);
+  const tc = m?.technicalCondition;
+  return { dtp: dtp ? "mentioned" : denied ? "denied" : null, repair, checked: !!(m?.verifiedByInspectionCenter || m?.technicalChecked),
+    condition: typeof tc === "string" ? tc : (tc?.title || tc?.name || null) };
 }
 // кожне оголошення, яке ми бачили, зберігаємо назавжди — так накопичується історія оголошень після їх зняття
 function adCompact(id: string, m: any, photos: string[] | null) {
@@ -332,7 +419,7 @@ function adCompact(id: string, m: any, photos: string[] | null) {
     usd: m.USD ?? null, uah: m.UAH ?? null, mileage_k: m.autoData?.raceInt ?? null, added: m.addDate ?? null, updated: m.updateDate ?? null,
     sold: m.soldDate || null, city: m.locationCityName ?? null, gearbox: m.autoData?.gearboxName ?? null, fuel: m.autoData?.fuelName ?? null,
     photos: photos && photos.length ? photos : (m.photoData?.seoLinkF ? [m.photoData.seoLinkF] : []), main_photo: m.photoData?.seoLinkF ?? null,
-    photo_count: m.photoData?.count ?? null };
+    photo_count: m.photoData?.count ?? null, cond: adCond(m) };
 }
 async function archiveAds(rows: { id: string; m: any; photos?: string[] | null }[]) {
   const recs = rows.filter((r) => r && r.m).map(({ id, m, photos }) => ({
@@ -490,8 +577,9 @@ async function buildReport(pq: { q: string; vin: boolean }, full: boolean) {
     if (ria.history.length) ria.found = true;
   }
   delete summary.locked;
-  summary.market_price = await riaAvgPrice(veh).catch(() => null);
-  return {
+  const [mp, safety] = await Promise.all([riaAvgPrice(veh).catch(() => null), safetyUS(veh, vi).catch(() => null)]);
+  summary.market_price = mp;
+  const rep: any = {
     ...summary, full: true, vin: main.vin || null, euro, euro_note: "орієнтовно, за роком випуску; у перехідні роки залежить від моделі",
     first_date: d8(evs[0][0]), owner_changes: owners, ria,
     imported: imported ? d8(imported[0]) : null, new_in_ua: isNew ? d8(isNew[0]) : null, dealer: dealer ? d8(dealer[0]) : null, plates: allPlates.length ? (pq.vin || allPlates.includes(pq.q) ? allPlates : [pq.q, ...allPlates]) : (pq.vin ? [] : [pq.q]),
@@ -499,7 +587,11 @@ async function buildReport(pq: { q: string; vin: boolean }, full: boolean) {
     history: evs.map((e) => ({ date: d8(e[0]), op: opName(e), code: e[1], owner: e[2] === "J" ? "юридична особа" : e[2] === "P" ? "фізична особа" : null,
       region: REGIONS[e[3]] ?? null, tsc: /^ТСЦ/.test(String(e[4] ?? "")) ? e[4] : null, color: e[8] || null, fuel: e[12] || null, capacity: e[13] ?? null, vin: e[16] || null })),
     previous_on_plate: other.map((g) => ({ vehicle: vehicleInfo(g.evs), from: d8(g.evs[0][0]), to: d8(g.evs.at(-1)![0]), events: g.evs.length })),
+    safety, import_country: ria?.params?.import_country ?? null,
   };
+  rep.mileage = mileageHistory(ria);
+  rep.verdict = verdictOf(rep);
+  return rep;
 }
 
 async function readBody(req: Request) {
@@ -571,9 +663,9 @@ Deno.serve(async (req) => {
       const { data: ch, error } = await db.rpc("vehicle_check_charge", { p_user: user.id, p_q: pq.q, p_report: rep });
       if (error) {
         const m = String(error.message || "");
-        const k = ["no_cabinet", "balance", "unavailable", "bad_query"].find((x) => m.includes(x));
+        const k = ["no_credits", "no_cabinet", "balance", "unavailable", "bad_query"].find((x) => m.includes(x));
         if (!k) console.error("charge:", error);
-        return json({ error: k || "server_error" }, k === "balance" ? 402 : k ? 400 : 500);
+        return json({ error: k || "server_error" }, k === "balance" || k === "no_credits" ? 402 : k ? 400 : 500);
       }
       return json({ ...rep, ...ch });
     }

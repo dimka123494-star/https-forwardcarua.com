@@ -689,6 +689,27 @@ const VehicleCheck = (() => {
     return 'https://forwardcarua.com/perevirka-avto?q=' + encodeURIComponent(r.vin || r.q);
   }
   const prettyUrl = u => { try{ return decodeURI(u); }catch(e){ return u; } };
+
+  function pdfVerdict(r){
+    const v = r.verdict; if (!v) return '';
+    const c = VC[v.level] || VC.green;
+    return '<div style="margin:10px 0;padding:10px 12px;border-radius:8px;background:' + c[0] + ';color:' + c[1] + '"><div style="font-weight:800">' + c[3] + '</div>' +
+      (v.reasons.length ? '<div style="font-size:12px;margin-top:4px;line-height:1.45">' + v.reasons.map(x => '• ' + esc(x)).join('<br>') + '</div>' : '') + '</div>';
+  }
+  function pdfMileage(r){
+    const m = r.mileage; if (!m || !m.points || !m.points.length) return '';
+    return '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Пробіг за оголошеннями</div><table style="width:100%;border-collapse:collapse">' +
+      m.points.map(p => '<tr><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;width:110px">' + date(p.date) + '</td><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;font-weight:600">' + p.km + ' тис. км</td><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;color:#6b7280">' + esc(p.src) + (p.usd ? ' · $' + p.usd : '') + '</td></tr>').join('') + '</table>' +
+      (m.rollback ? '<div style="color:#991b1b;font-weight:600;margin-top:4px">Ознака скручування: ' + m.rollback.from + ' → ' + m.rollback.to + ' тис. км</div>' : '');
+  }
+  function pdfSafety(r){
+    const s = r.safety; if (!s || s.none) return '';
+    const star = n => n ? n + '/5' : '—';
+    return '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Безпека й відкличні кампанії (США, NHTSA)</div><div style="font-size:12px;line-height:1.5">' +
+      (s.rating ? 'Краш-тест: загалом ' + star(s.rating.overall) + ', фронтальний ' + star(s.rating.front) + ', бічний ' + star(s.rating.side) + ', перекидання ' + star(s.rating.rollover) + '<br>' : '') +
+      'Відкличних кампаній для моделі й року: <b>' + (s.recalls_total || 0) + '</b>' + ((s.recalls || []).length ? ' — ' + s.recalls.slice(0, 8).map(x => esc(nhUa(x.component)) + ' (' + date(x.date) + ')').join('; ') : '') +
+      (s.complaints ? '<br>Скарг власників у США: ' + s.complaints.total + (s.complaints.crash ? ', з аваріями ' + s.complaints.crash : '') : '') + '</div>';
+  }
   function pdfHtml(r, qr){
     const v = r.vehicle || {}, url = verifyUrl(r);
     const row = (k, val) => val || val === 0 ? '<tr><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;color:#6b7280;width:200px">' + esc(k) + '</td><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;font-weight:600">' + esc(val) + '</td></tr>' : '';
@@ -702,15 +723,16 @@ const VehicleCheck = (() => {
         '<div style="font-size:20px;font-weight:700;margin-top:14px">Звіт про авто ' + esc(r.q) + '</div><div style="font-size:15px;margin-top:2px">' + vline(v) + '</div>' +
         '<div style="color:#6b7280;font-size:11px;margin-top:6px">Сформовано ' + date(r.checked_at) + '</div></div>' +
         '<div style="text-align:center;width:150px"><img src="' + qr + '" style="width:130px;height:130px;display:block;margin:0 auto"><div style="font-size:10px;color:#6b7280;line-height:1.3;margin-top:4px">Скануйте, щоб відкрити оригінал звіту на forwardcarua.com</div></div></div>' +
-      wanted +
+      wanted + pdfVerdict(r) +
       '<table style="width:100%;border-collapse:collapse;margin-top:8px">' + row('VIN', r.vin || (r.by === 'plate' ? 'МВС не публікує VIN для реєстрацій до 2021 р.' : '')) + row('Номерні знаки', (r.plates || []).join(', ')) + row('Марка й модель', [v.brand, v.model].filter(Boolean).join(' ')) +
         row('Рік випуску', v.year) + row('Колір', cap(v.color)) + row('Пальне', cap(v.fuel)) + row('Обʼєм двигуна', v.capacity ? v.capacity + ' см³' : '') +
         row('Тип / кузов', [cap(v.kind), cap(v.body)].filter(Boolean).join(', ')) + row('Власна / повна маса', v.own_weight ? v.own_weight + ' / ' + (v.total_weight || '—') + ' кг' : '') +
-        row(r.history_partial ? 'Перший запис з цим номером' : 'В Україні з', date(r.first_date)) + row('Змін власника', r.owner_changes) + row('Ввезено з-за кордону', r.imported ? date(r.imported) : '') + row('Екологічний стандарт', r.euro ? r.euro + ' (орієнтовно)' : '') +
+        row(r.history_partial ? 'Перший запис з цим номером' : 'В Україні з', date(r.first_date)) + row('Змін власника', r.owner_changes) + row('Ввезено з-за кордону', r.imported ? date(r.imported) : '') + row('Екологічний стандарт', r.euro ? r.euro + ' (орієнтовно)' : '') + row('Країна пригону (AUTO.RIA)', r.import_country) +
         (r.market_price && r.market_price.usd ? row('Ринкова ціна (AUTO.RIA)', '≈ $' + Number(r.market_price.usd).toLocaleString('uk-UA') + (r.market_price.low ? ' ($' + r.market_price.low + '–$' + r.market_price.high + ')' : '')) : '') +
         (r.vin_info ? row('Країна виробництва', [r.vin_info.country, r.vin_info.plant_city].filter(Boolean).join(', ')) + row('Виробник', r.vin_info.maker) + row('Модельний рік', r.vin_info.model_year) +
           row('Авто для ринку', r.vin_info.market) + row('Двигун (за VIN)', r.vin_info.engine ? r.vin_info.engine + (r.vin_info.power_hp ? ', ' + r.vin_info.power_hp + ' к.с.' : '') : '') + row('Привід', r.vin_info.drive) + row('Коробка передач', r.vin_info.transmission) : '') +
         (r.ria && r.ria.ad ? row('Пробіг в оголошенні AUTO.RIA', r.ria.ad.mileage_k != null ? r.ria.ad.mileage_k + ' тис. км' : '') + row('Ціна в оголошенні', r.ria.ad.usd ? '$' + r.ria.ad.usd : '') + row('Оголошення від', r.ria.ad.added ? date(String(r.ria.ad.added).slice(0, 10)) : '') : r.ria && r.ria.params ? row('Пробіг у попередньому оголошенні AUTO.RIA', r.ria.params.mileage) : '') + '</table>' +
+      pdfMileage(r) + pdfSafety(r) +
       (hist ? '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Історія реєстраційних операцій</div><table style="width:100%;border-collapse:collapse">' + hist + '</table>' : '') +
       '<div style="margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:10px;line-height:1.5">Джерело — відкриті дані Головного сервісного центру МВС (data.gov.ua): «Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку». ' +
         'Імена, адреси й контакти власників не публікуються. Оригінал звіту: ' + esc(prettyUrl(url)) + '</div></div>';
@@ -777,6 +799,53 @@ const VehicleCheck = (() => {
     }catch(e){ say('Не вдалося зберегти VIN. Спробуйте ще раз.'); }
   }
 
+
+  // ── нові блоки повного звіту: вердикт, пробіг за оголошеннями, безпека (США) ──
+  const VC = { red: ['#fee2e2', '#991b1b', 'alert-octagon', 'Високий ризик'], yellow: ['#fef3c7', '#92400e', 'alert-triangle', 'Є на що звернути увагу'], green: ['#dcfce7', '#166534', 'circle-check', 'Серйозних ризиків не знайдено'] };
+  function verdictBlock(r){
+    const v = r.verdict; if (!v) return '';
+    const c = VC[v.level] || VC.green;
+    return '<div style="background:' + c[0] + ';color:' + c[1] + ';border-radius:12px;padding:12px 14px;margin:0 0 1rem"><div style="font-weight:800;font-size:16px;display:flex;gap:8px;align-items:center"><i class="ti ti-' + c[2] + '"></i>' + c[3] + '</div>' +
+      (v.reasons.length ? '<ul style="margin:.4rem 0 0 1.1rem;padding:0;font-size:13px;line-height:1.5">' + v.reasons.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<div style="font-size:13px;margin-top:.3rem">Не в розшуку, ознак скручування пробігу й згадок про ДТП в оголошеннях не знайдено.</div>') + '</div>';
+  }
+  function mileageBlock(r){
+    const m = r.mileage; if (!m || !m.points || !m.points.length) return '';
+    const rows = m.points.map((p, i) => { const down = i && p.km < m.points[i - 1].km - 3;
+      return '<div class="vc-ev"><div class="vc-dt">' + date(p.date) + '</div><div><b style="' + (down ? 'color:#b91c1c' : '') + '">' + p.km + ' тис. км</b>' + (down ? ' <span class="text-xs" style="color:#b91c1c">менше, ніж раніше</span>' : '') +
+        '<div class="text-xs text-muted">' + esc(p.src) + (p.usd ? ' · $' + Number(p.usd).toLocaleString('uk-UA') : '') + '</div></div></div>'; }).join('');
+    return '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Пробіг за оголошеннями (' + m.points.length + ')</h3>' +
+      (m.rollback ? '<div class="msg show msg-err" style="margin:0 0 .5rem"><b>Ознака скручування пробігу:</b> ' + m.rollback.from + ' тис. км (' + date(m.rollback.from_date) + ') → ' + m.rollback.to + ' тис. км (' + date(m.rollback.to_date) + ')</div>' : '') +
+      '<div class="vc-hist">' + rows + '</div>' + (m.points.length < 2 ? '<p class="text-xs text-muted" style="margin:.4rem 0 0">Поки одне оголошення. Історія пробігу поповнюється з кожним новим оголошенням цього авто.</p>' : '');
+  }
+  function condNotes(r){
+    const ads = [r.ria && r.ria.ad, ...((r.ria && r.ria.history) || [])].filter(Boolean), n = [];
+    if (ads.some(a => a.cond && a.cond.dtp === 'mentioned')) n.push('<b>Продавець згадує ДТП, фарбування чи кузовний ремонт</b> — уточніть, що саме ремонтували.');
+    else if (ads.some(a => a.cond && a.cond.dtp === 'denied')) n.push('Продавець пише, що авто без ДТП (це слова продавця, не перевірений факт).');
+    if (ads.some(a => a.cond && a.cond.repair)) n.push('<b>В оголошенні: потребує ремонту або не на ходу.</b>');
+    if (ads.some(a => a.cond && a.cond.checked)) n.push('Авто перевіряли на СТО-партнері AUTO.RIA.');
+    if (r.import_country) n.push('Країна пригону (за AUTO.RIA): <b>' + esc(r.import_country) + '</b>.');
+    return n.length ? '<div class="card" style="padding:10px 12px;margin-top:.75rem;font-size:13px;line-height:1.55">' + n.join('<br>') + '</div>' : '';
+  }
+  // вузли з бази NHTSA → українською (перша частина назви до «:»)
+  const NH_UA = [[/^AIR ?BAGS/, 'Подушки безпеки'], [/^SEAT BELTS/, 'Ремені безпеки'], [/^SEATS/, 'Сидіння'], [/^SERVICE BRAKES/, 'Гальма'], [/^PARKING BRAKE/, 'Стоянкове гальмо'],
+    [/^STEERING/, 'Кермо'], [/^SUSPENSION/, 'Підвіска'], [/^POWER ?TRAIN/, 'Трансмісія'], [/^ENGINE/, 'Двигун'], [/^FUEL SYSTEM/, 'Паливна система'], [/^ELECTRICAL/, 'Електрика'],
+    [/^EQUIPMENT/, 'Обладнання'], [/^EXTERIOR LIGHTING/, 'Зовнішнє освітлення'], [/^VISIBILITY/, 'Оглядовість, скло, дзеркала'], [/^BACK OVER/, 'Камера заднього виду'], [/^STRUCTURE/, 'Кузов'],
+    [/^LATCHES|^LOCKS/, 'Замки дверей і кришок'], [/^WHEELS/, 'Колеса'], [/^TIRES/, 'Шини'], [/^VEHICLE SPEED CONTROL/, 'Круїз-контроль, педаль газу'], [/^HYBRID|^ELECTRIC PROPULSION/, 'Гібридна / електрична система'],
+    [/^ELECTRONIC STABILITY/, 'Система стабілізації'], [/^FORWARD COLLISION/, 'Система запобігання зіткненню'], [/^LANE DEPARTURE/, 'Утримання смуги'], [/^CHILD SEAT/, 'Дитяче крісло'], [/^UNKNOWN|^OTHER/, 'Інше']];
+  const nhUa = c => { const s = String(c || '').toUpperCase(); const f = NH_UA.find(([re]) => re.test(s)); return f ? f[1] : (s ? s.split(':')[0].toLowerCase() : 'Відклична кампанія'); };
+  function safetyBlock(r){
+    const s = r.safety; if (!s || s.none) return '';
+    const star = n => n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '—';
+    const rt = s.rating ? '<div class="vc-tiles">' + tile('Краш-тест NHTSA, загалом', star(s.rating.overall), 'shield-check') + tile('Фронтальний удар', star(s.rating.front), 'car-crash') + tile('Бічний удар', star(s.rating.side), 'car-crash') + tile('Перекидання', star(s.rating.rollover), 'rotate') + '</div>' : '';
+    const rc = (s.recalls || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(x => '<div class="vc-ev"><div class="vc-dt">' + date(x.date) + '</div><div style="min-width:0"><b>' + esc(nhUa(x.component)) + '</b>' +
+      '<details class="text-xs text-muted" style="margin-top:2px"><summary style="cursor:pointer">Детальніше (англ.) · №' + esc(x.id || '') + '</summary><div style="overflow-wrap:anywhere;margin-top:4px">' + esc(x.summary || '') + (x.remedy ? '<br><b>Ремонт:</b> ' + esc(x.remedy) : '') + '</div></details></div></div>').join('');
+    const cp = s.complaints ? '<p class="text-sm" style="margin:.6rem 0 0">Скарги власників у США на ' + esc(s.year) + ' ' + esc(title(s.make)) + ' ' + esc(title(s.model)) + ': <b>' + s.complaints.total + '</b>' +
+      (s.complaints.crash ? ', з них з аваріями ' + s.complaints.crash : '') + (s.complaints.fire ? ', з пожежами ' + s.complaints.fire : '') +
+      (s.complaints.top && s.complaints.top.length ? '. Найчастіше: ' + s.complaints.top.map(t => esc(nhUa(t.component).toLowerCase()) + ' (' + t.n + ')').join(', ') : '') + '.</p>' : '';
+    return '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Безпека й відкличні кампанії (США)</h3>' + rt +
+      (s.recalls_total ? '<p class="text-sm" style="margin:.6rem 0 .4rem">Відкличних кампаній для цієї моделі й року: <b>' + s.recalls_total + '</b>. Чи виконано ремонт саме на цьому авто — уточніть у дилера за VIN.</p><div class="vc-hist">' + rc + '</div>' : '<p class="text-sm" style="margin:.6rem 0 0">Відкличних кампаній у США для цієї моделі й року не знайдено.</p>') + cp +
+      '<p class="text-xs text-muted" style="margin:.4rem 0 0">Джерело — NHTSA (Національне управління безпеки дорожнього руху США), дані за маркою, моделлю й роком; описи кампаній — англійською.</p>';
+  }
   function report(r){
     pdfData = r;
     if (!r.found) return summary(r);
@@ -790,11 +859,11 @@ const VehicleCheck = (() => {
     const prev = (r.previous_on_plate || []).length ? '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Інші авто з цим номером раніше</h3>' +
       r.previous_on_plate.map(p => '<div class="card" style="padding:10px 12px;margin-top:8px;font-size:13px"><b>' + vline(p.vehicle || {}) + '</b><div class="text-xs text-muted">' + date(p.from) + ' — ' + date(p.to) + ' · операцій: ' + p.events + '</div></div>').join('') : '';
     return '<div class="modal-title">Звіт про авто</div>' +
-      '<div class="modal-sub" style="margin-bottom:.75rem">' + vline(v) + '</div>' + (realPhoto(r, false) || photoSlot(v)) + priceBadge(r) + wBlock +
+      '<div class="modal-sub" style="margin-bottom:.75rem">' + vline(v) + '</div>' + verdictBlock(r) + (realPhoto(r, false) || photoSlot(v)) + priceBadge(r) + wBlock +
       '<div class="text-sm" style="line-height:1.8">' + (r.vin ? 'VIN: <b>' + esc(r.vin) + '</b>' + (r.vin_source ? ' <span class="text-xs text-muted">(' + VIN_SRC(r.vin_source) + ')</span>' : '') + '<br>' : '') +
         ((r.plates || []).length ? 'Номерні знаки: <b>' + r.plates.map(esc).join(', ') + '</b><br>' : '') +
         (r.history_partial ? 'Перший запис з цим номером: ' : 'В Україні з ') + date(r.first_date) + ' · змін власника: <b>' + r.owner_changes + '</b>' + (r.imported ? ' · ввезено ' + date(r.imported) : r.new_in_ua ? ' · новим ' + date(r.new_in_ua) : r.dealer ? ' · з автосалону ' + date(r.dealer) : '') + '</div>' + specs(v, r) + ((r.by === 'plate' ? r.q : (r.plates || [])[0]) ? '<div class="cp-mount" data-compact="1" data-plate="' + esc(r.by === 'plate' ? r.q : r.plates[0]) + '"></div>' : '') +
-      (r.euro ? '<div class="vc-tiles" style="margin-top:.75rem">' + tile('Екологічний стандарт', r.euro + (r.euro_note ? ' (' + r.euro_note + ')' : ''), 'leaf') + '</div>' : '') + addVinBox(r) + vinBlock(r, true) + riaBlock(r) + '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Історія реєстраційних операцій (' + (r.history || []).length + ')</h3><div class="vc-hist">' + hist + '</div>' + prev +
+      (r.euro ? '<div class="vc-tiles" style="margin-top:.75rem">' + tile('Екологічний стандарт', r.euro + (r.euro_note ? ' (' + r.euro_note + ')' : ''), 'leaf') + '</div>' : '') + addVinBox(r) + vinBlock(r, true) + riaBlock(r) + condNotes(r) + mileageBlock(r) + safetyBlock(r) + '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Історія реєстраційних операцій (' + (r.history || []).length + ')</h3><div class="vc-hist">' + hist + '</div>' + prev +
       '<p class="text-xs text-muted" style="margin:1.25rem 0 0">Перевірено ' + date(r.checked_at) + '. Джерело — відкриті дані Головного сервісного центру МВС («Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку») ' +
         (r.data_until ? 'за 2013–' + esc(r.data_until) + ' рр. ' : '') + 'Імена, адреси й контакти власників у відкритих даних не публікуються. ' +
         (r.token ? (Number(r.price) > 0 ? 'Оплачено карткою ' + r.price + ' грн. ' : 'Звіт з пакета. ') + 'Збережіть посилання на цю сторінку.' : r.price > 0 ? 'Списано ' + r.price + ' грн з балансу.' : r.price === 0 ? 'Без оплати (повторний перегляд).' : '') + '</p>' +
