@@ -705,10 +705,11 @@ const VehicleCheck = (() => {
   function pdfSafety(r){
     const s = r.safety; if (!s || s.none) return '';
     const star = n => n ? n + '/5' : '—';
-    return '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Безпека й відкличні кампанії (США, NHTSA)</div><div style="font-size:12px;line-height:1.5">' +
+    return '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Безпека й відкличні кампанії (США, Канада)</div><div style="font-size:12px;line-height:1.5">' +
       (s.rating ? 'Краш-тест: загалом ' + star(s.rating.overall) + ', фронтальний ' + star(s.rating.front) + ', бічний ' + star(s.rating.side) + ', перекидання ' + star(s.rating.rollover) + '<br>' : '') +
-      'Відкличних кампаній для моделі й року: <b>' + (s.recalls_total || 0) + '</b>' + ((s.recalls || []).length ? ' — ' + s.recalls.slice(0, 8).map(x => esc(nhUa(x.component)) + ' (' + date(x.date) + ')').join('; ') : '') +
-      (s.complaints ? '<br>Скарг власників у США: ' + s.complaints.total + (s.complaints.crash ? ', з аваріями ' + s.complaints.crash : '') : '') + '</div>';
+      'Відкличних кампаній у США для моделі й року: <b>' + (s.recalls_total || 0) + '</b>' + ((s.recalls || []).length ? ' — ' + s.recalls.slice(0, 8).map(x => esc(nhUa(x.component)) + ' (' + date(x.date) + ')').join('; ') : '') +
+      (s.complaints ? '<br>Скарг власників у США: ' + s.complaints.total + (s.complaints.crash ? ', з аваріями ' + s.complaints.crash : '') : '') +
+      (s.ca_total ? '<br>Відкличних кампаній у Канаді: <b>' + s.ca_total + '</b> — ' + (s.ca_recalls || []).slice(0, 8).map(x => esc(nhUa(x.component)) + ' (' + date(x.date) + ')').join('; ') : '') + '</div>';
   }
   function pdfHtml(r, qr){
     const v = r.vehicle || {}, url = verifyUrl(r);
@@ -827,7 +828,7 @@ const VehicleCheck = (() => {
     return n.length ? '<div class="card" style="padding:10px 12px;margin-top:.75rem;font-size:13px;line-height:1.55">' + n.join('<br>') + '</div>' : '';
   }
   // вузли з бази NHTSA → українською (перша частина назви до «:»)
-  const NH_UA = [[/^AIR ?BAGS/, 'Подушки безпеки'], [/^SEAT BELTS/, 'Ремені безпеки'], [/^SEATS/, 'Сидіння'], [/^SERVICE BRAKES/, 'Гальма'], [/^PARKING BRAKE/, 'Стоянкове гальмо'],
+  const NH_UA = [[/^AIR ?BAG/, 'Подушки безпеки'], [/^BRAKES?/, 'Гальма'], [/^LIGHT/, 'Освітлення'], [/^FUEL/, 'Паливна система'], [/^SEAT BELTS/, 'Ремені безпеки'], [/^SEATS/, 'Сидіння'], [/^SERVICE BRAKES/, 'Гальма'], [/^PARKING BRAKE/, 'Стоянкове гальмо'],
     [/^STEERING/, 'Кермо'], [/^SUSPENSION/, 'Підвіска'], [/^POWER ?TRAIN/, 'Трансмісія'], [/^ENGINE/, 'Двигун'], [/^FUEL SYSTEM/, 'Паливна система'], [/^ELECTRICAL/, 'Електрика'],
     [/^EQUIPMENT/, 'Обладнання'], [/^EXTERIOR LIGHTING/, 'Зовнішнє освітлення'], [/^VISIBILITY/, 'Оглядовість, скло, дзеркала'], [/^BACK OVER/, 'Камера заднього виду'], [/^STRUCTURE/, 'Кузов'],
     [/^LATCHES|^LOCKS/, 'Замки дверей і кришок'], [/^WHEELS/, 'Колеса'], [/^TIRES/, 'Шини'], [/^VEHICLE SPEED CONTROL/, 'Круїз-контроль, педаль газу'], [/^HYBRID|^ELECTRIC PROPULSION/, 'Гібридна / електрична система'],
@@ -842,9 +843,13 @@ const VehicleCheck = (() => {
     const cp = s.complaints ? '<p class="text-sm" style="margin:.6rem 0 0">Скарги власників у США на ' + esc(s.year) + ' ' + esc(title(s.make)) + ' ' + esc(title(s.model)) + ': <b>' + s.complaints.total + '</b>' +
       (s.complaints.crash ? ', з них з аваріями ' + s.complaints.crash : '') + (s.complaints.fire ? ', з пожежами ' + s.complaints.fire : '') +
       (s.complaints.top && s.complaints.top.length ? '. Найчастіше: ' + s.complaints.top.map(t => esc(nhUa(t.component).toLowerCase()) + ' (' + t.n + ')').join(', ') : '') + '.</p>' : '';
-    return '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Безпека й відкличні кампанії (США)</h3>' + rt +
+    const caL = (s.ca_recalls || []).map(x => '<div class="vc-ev"><div class="vc-dt">' + date(x.date) + '</div><div style="min-width:0"><b>' + esc(nhUa(x.component)) + '</b>' +
+      '<details class="text-xs text-muted" style="margin-top:2px"><summary style="cursor:pointer">Детальніше (англ.) · №' + esc(x.id) + '</summary><div style="overflow-wrap:anywhere;margin-top:4px">' + esc(x.summary || '') + '</div></details></div></div>').join('');
+    const caB = s.ca_total ? '<h4 class="vc-h">Канада: відкличних кампаній ' + s.ca_total + '</h4><div class="vc-hist">' + caL + '</div>' : '';
+    if (!s.recalls_total && !s.complaints && !s.rating) return '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Відкличні кампанії (Канада)</h3>' + caB + '<p class="text-xs text-muted" style="margin:.4rem 0 0">Джерело — Transport Canada. Чи виконано ремонт саме на цьому авто — уточніть у дилера за VIN.</p>';
+    return '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Безпека й відкличні кампанії (США' + (s.ca_total ? ', Канада' : '') + ')</h3>' + rt +
       (s.recalls_total ? '<p class="text-sm" style="margin:.6rem 0 .4rem">Відкличних кампаній для цієї моделі й року: <b>' + s.recalls_total + '</b>. Чи виконано ремонт саме на цьому авто — уточніть у дилера за VIN.</p><div class="vc-hist">' + rc + '</div>' : '<p class="text-sm" style="margin:.6rem 0 0">Відкличних кампаній у США для цієї моделі й року не знайдено.</p>') + cp +
-      '<p class="text-xs text-muted" style="margin:.4rem 0 0">Джерело — NHTSA (Національне управління безпеки дорожнього руху США), дані за маркою, моделлю й роком; описи кампаній — англійською.</p>';
+      caB + '<p class="text-xs text-muted" style="margin:.4rem 0 0">Джерела — NHTSA (США) і Transport Canada, дані за маркою, моделлю й роком; описи кампаній — англійською.</p>';
   }
   function report(r){
     pdfData = r;

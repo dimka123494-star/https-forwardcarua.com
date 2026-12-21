@@ -32,11 +32,25 @@ async function riaGet(path: string, qs = "") {
   if (!r.ok) throw new Error("ria " + r.status);
   return await r.json();
 }
+// стан авто з оголошення: що продавець сам написав про ДТП / ремонт; заперечення («не бита», «без ДТП») не рахуємо
+function adCond(m: any) {
+  const t = String(m?.autoData?.description ?? "").toLowerCase().replace(/\s+/g, " ");
+  const neg = (i: number) => /(^|[\s,.(])(не|без|ні|жодн\w*|не був\w*( у| в)?|не була( у| в)?|не мала?)\s*$/.test(t.slice(Math.max(0, i - 22), i));
+  let dtp = false, denied = false;
+  for (const mm of t.matchAll(/дтп|б[иі]т(а|ий|ої|ого|у|і)(?![а-яіїєґ])|після удару|тотал|відновлен\w* після|кузовн\w* ремонт|фарбован\w*|підфарбован\w*|пофарбован\w*/g)) {
+    const at = mm.index ?? 0, after = t.slice(at + mm[0].length, at + mm[0].length + 24);
+    if (neg(at) || /^\s*(не\s+(був|була|було|потрапля\w*|бра\w*)|немає|відсутн\w*|ніколи не)/.test(after)) denied = true; else dtp = true;
+  }
+  const repair = /не на ходу|потребує ремонту|на запчастини|під відновлення|після потопу|утоплен/.test(t);
+  const tc = m?.technicalCondition;
+  return { dtp: dtp ? "mentioned" : denied ? "denied" : null, repair, checked: !!(m?.verifiedByInspectionCenter || m?.technicalChecked),
+    condition: typeof tc === "string" ? tc : (tc?.title || tc?.name || null) };
+}
 function compact(id: string, m: any) {
   return { id, url: m.linkToView ? "https://auto.ria.com/uk" + m.linkToView : null, title: m.title ?? null,
     usd: m.USD ?? null, uah: m.UAH ?? null, mileage_k: m.autoData?.raceInt ?? null, added: m.addDate ?? null, updated: m.updateDate ?? null,
     sold: m.soldDate || null, city: m.locationCityName ?? null, gearbox: m.autoData?.gearboxName ?? null, fuel: m.autoData?.fuelName ?? null,
-    photos: m.photoData?.seoLinkF ? [m.photoData.seoLinkF] : [], main_photo: m.photoData?.seoLinkF ?? null, photo_count: m.photoData?.count ?? null };
+    photos: m.photoData?.seoLinkF ? [m.photoData.seoLinkF] : [], main_photo: m.photoData?.seoLinkF ?? null, photo_count: m.photoData?.count ?? null, cond: adCond(m) };
 }
 
 let DEBUG = false; const dbg: any[] = [];
@@ -94,7 +108,7 @@ Deno.serve(async (req) => {
     // найновіші оголошення легкових (вживані), по 100 на сторінку; сторінку беремо по колу, щоб не впиратись у ті самі id
     const { data: st } = await sb.from("ria_cache").select("data").eq("key", "harvest:state").maybeSingle();
     const page = Number(st?.data?.page ?? 0) % 5;
-    const s: any = await riaGet("/search", `category_id=1&searchType=4&order_by=7&withVIN=1&plateNumber.length.gte=1&countpage=100&page=${page}`); used++;
+    const s: any = await riaGet("/search", `category_id=1&searchType=4&order_by=7&withVIN=1&countpage=100&page=${page}`); used++;
     const ids: string[] = (s?.result?.search_result?.ids ?? []).map(String);
     const { data: seen } = ids.length ? await sb.from("ria_ads_archive").select("auto_id").in("auto_id", ids) : { data: [] };
     const fresh = ids.filter((id) => !(seen ?? []).some((x: any) => x.auto_id === id)).slice(0, Math.max(0, Number(cfg.per_run) || 0));

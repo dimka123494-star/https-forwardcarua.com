@@ -33,3 +33,7 @@ returns table (vin text, title text, source text) language sql stable security d
   limit 1;
 $$;
 revoke all on function public.plate_vin_lookup(text) from public, anon, authenticated;
+
+-- 21.12.2026: збір знову ввімкнено — ~200 оголошень з VIN на добу (8 за запуск щогодини), для історії пробігу; ліміт пакета RIA 16 500 запитів/міс
+update public.ria_cache set data = '{"per_run":8,"off":false}' where key = 'harvest:cfg';
+select cron.schedule('ria-harvest', '23 * * * *', $$select public.ria_harvest_call('{}'::jsonb)$$);

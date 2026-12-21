@@ -271,11 +271,32 @@ async function nhGet(url: string) {
   if (!r.ok) throw new Error("nhtsa " + r.status);
   return await r.json();
 }
+// Канада (Transport Canada, відкриті дані без ключа): відкликання за маркою/моделлю/роком
+const TC = "https://data.tc.gc.ca/v1.3/api/eng/vehicle-recall-database";
+const tcRow = (r: any[]) => Object.fromEntries(r.map((f: any) => [f.Name, f.Value?.Literal ?? null]));
+const mdy = (s: any) => { const m = String(s || "").match(/^(\d+)\/(\d+)\/(\d{4})/); return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : null; };
+async function recallsCA(make: string, models: string[], year: number) {
+  for (const model of models) {
+    const d = await nhGet(`${TC}/recall/make-name/${encodeURIComponent(make.toLowerCase())}/model-name/${encodeURIComponent(model.toLowerCase())}/year-range/${year}-${year}?format=json`).catch(() => null);
+    const rows = (d?.ResultSet ?? []).map(tcRow);
+    if (!rows.length) continue;
+    const list = rows.map((x: any) => ({ id: String(x["Recall number"] ?? ""), date: mdy(x["Recall date"]) })).filter((x: any) => x.id);
+    list.sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
+    const top = list.slice(0, 12);
+    await Promise.all(top.map(async (x: any) => {
+      const s = await nhGet(`${TC}/recall-summary/recall-number/${x.id}?format=json`).catch(() => null);
+      const f = s?.ResultSet?.[0] ? tcRow(s.ResultSet[0]) : {};
+      x.component = f.SYSTEM_TYPE_ETXT ?? null; x.summary = f.COMMENT_ETXT ?? null; x.units = Number(f.UNIT_AFFECTED_NBR) || null;
+    }));
+    return { recalls: top, total: list.length };
+  }
+  return { recalls: [], total: 0 };
+}
 async function safetyUS(veh: any, vi: any) {
   const year = Number(vi?.model_year || veh.year) || 0;
   const make = String(vi?.make || veh.brand || "").trim(), model0 = String(vi?.model || veh.model || "").trim();
   if (!year || !make || !model0) return null;
-  const key = `nhtsa:${make}:${model0}:${year}`.toUpperCase();
+  const key = `safety2:${make}:${model0}:${year}`.toUpperCase();
   const hit = await cacheGet(key, 30);
   if (hit !== undefined) return hit;
   const variants = [...new Set([model0, model0.replace(/\s+/g, ""), model0.split(/\s+/)[0]])];
@@ -304,7 +325,10 @@ async function safetyUS(veh: any, vi: any) {
       }
       if (recalls.length || complaints || rating) { out = { make, model, year, recalls: recalls.slice(0, 20), recalls_total: recalls.length, complaints, rating }; break; }
     }
-    if (!out) out = { make, model: model0, year, recalls: [], recalls_total: 0, complaints: null, rating: null, none: true };
+    if (!out) out = { make, model: model0, year, recalls: [], recalls_total: 0, complaints: null, rating: null };
+    const ca = await recallsCA(make, variants, year).catch(() => ({ recalls: [], total: 0 }));
+    out.ca_recalls = ca.recalls; out.ca_total = ca.total;
+    if (!out.recalls_total && !out.complaints && !out.rating && !ca.total) out.none = true;
     await cacheSet(key, out);
   } catch (e) {
     console.error("nhtsa:", String(e));
@@ -334,7 +358,8 @@ function verdictOf(r: any) {
   if ((r.owner_changes ?? 0) >= 4) yellow.push(`Часта зміна власників: ${r.owner_changes}`);
   if ((r.history ?? []).some((h: any) => h.owner === "юридична особа")) yellow.push("Авто було на юридичній особі (компанія, лізинг, таксі тощо)");
   if (r.imported && Date.now() - new Date(r.imported).getTime() < 183 * 864e5) yellow.push("Ввезене менше ніж пів року тому — історію за кордоном перевірте окремо");
-  if ((r.safety?.recalls_total ?? 0) > 0) yellow.push(`Для цієї моделі були відкличні кампанії в США: ${r.safety.recalls_total} — уточніть у дилера за VIN`);
+  const us = r.safety?.recalls_total ?? 0, ca = r.safety?.ca_total ?? 0;
+  if (us || ca) yellow.push(`Для цієї моделі були відкличні кампанії: ${[us ? "США — " + us : "", ca ? "Канада — " + ca : ""].filter(Boolean).join(", ")}. Уточніть у дилера за VIN`);
   return { level: red.length ? "red" : yellow.length ? "yellow" : "green", reasons: [...red, ...yellow] };
 }
 // екологічний клас — орієнтовно, за роком випуску (у реєстрі МВС його немає)
