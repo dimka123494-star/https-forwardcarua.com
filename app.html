@@ -337,17 +337,17 @@ $('acForm').onsubmit = async e => {
   }catch(x){ msg('acMsg', x.message || 'Не вдалося увійти. Перевірте email і пароль.'); }
   b.disabled = false;
 };
-$('acLogout').onclick = async () => { try{ await signOut(); }catch(e){} window.__vcHist = []; await account(); };
+$('acLogout').onclick = async () => { try{ await signOut(); }catch(e){} window.__vcHist = []; $('acPackMsg').className = $('acMsg').className = 'msg'; await account(); };
 let delArmed = false;
 $('acDel').onclick = async () => {
   const b = $('acDel');
-  if (!delArmed){ delArmed = true; b.innerHTML = '<i class="ti ti-alert-triangle"></i>Натисніть ще раз — акаунт і звіти буде видалено назавжди'; setTimeout(() => { delArmed = false; b.innerHTML = '<i class="ti ti-trash"></i>Видалити акаунт'; }, 6000); return; }
+  if (!delArmed){ delArmed = true; b.innerHTML = '<i class="ti ti-alert-triangle"></i>Видалити назавжди? Натисніть ще раз'; setTimeout(() => { delArmed = false; b.innerHTML = '<i class="ti ti-trash"></i>Видалити акаунт'; }, 6000); return; }
   b.disabled = true;
   try{
     const s = await currentSession();
     const r = await fetch(SUPABASE_URL + '/functions/v1/account-delete', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + (s && s.access_token) }, body: '{}' });
     const d = await r.json().catch(() => ({}));
-    if (d.ok){ try{ await signOut(); }catch(e){} msg('acDelMsg', 'Акаунт видалено.', true); await account(); }
+    if (d.ok){ try{ await signOut(); }catch(e){} window.__vcHist = []; $('acPackMsg').className = 'msg'; $('acEmail').value = ''; setMode('in'); await account(); msg('acMsg', 'Акаунт і всі його дані видалено.', true); window.scrollTo(0, 0); }
     else msg('acDelMsg', d.error === 'has_cabinet' ? 'Це акаунт брокера чи перевізника з оплатами й заявками — напишіть нам у Telegram @Dimakrykun95, видалимо вручну.' : 'Не вдалося видалити. Спробуйте пізніше.');
   }catch(e){ msg('acDelMsg', 'Не вдалося видалити. Спробуйте пізніше.'); }
   b.disabled = false; delArmed = false; b.innerHTML = '<i class="ti ti-trash"></i>Видалити акаунт';
