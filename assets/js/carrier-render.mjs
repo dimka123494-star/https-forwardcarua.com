@@ -119,13 +119,13 @@ export function renderCarrier(d){
       edr +
       '<div data-sanctions-code="' + esc(code) + '"' + (d.is_fop ? ' data-anon="1"' : '') + '></div>' +
       (d.is_fop ? '' : '<div data-erb-code="' + esc(code) + '"></div>') +
-      (d.is_fop ? '' : '<div class="card" style="margin-top:1rem;border-color:rgba(245,166,35,.35)"><div class="spread" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
+      (d.is_fop ? '' : '<div class="card ios-hide" style="margin-top:1rem;border-color:rgba(245,166,35,.35)"><div class="spread" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
         '<h2 style="font-size:18px;margin:0 0 .35rem"><i class="ti ti-shield-search"></i> Боржник? Банкрутство? Суди?</h2>' +
         '<p class="text-sm text-muted" style="margin:0">Виконавчі провадження (Єдиний реєстр боржників), справи про банкрутство й судові справи — перед тим, як віддати вантаж.</p></div>' +
         '<button class="btn btn-primary" type="button" data-code="' + code + '" data-name="' + esc(name) + '" onclick="CompanyCheck.open(this.dataset.code, this.dataset.name)"><i class="ti ti-shield-search"></i>Перевірити · 50 грн</button></div></div>') +
       '<div class="card" style="margin-top:1rem"><h2 style="font-size:18px;margin:0 0 .75rem">Активність на МитнийБрокер</h2>' + activity + '</div>' +
     '</section>' +
-    '<section class="container-narrow" style="padding-bottom:1rem"><div class="cta-band" id="claimBox" data-code="' + code + '" data-name="' + esc(d.is_fop ? '' : name) + '" data-state="' + esc(d.state || 'none') + '" data-broker="' + esc(d.broker_id || '') + '" style="text-align:left"></div></section>' +
+    '<section class="container-narrow" style="padding-bottom:1rem"><div class="cta-band ios-hide" id="claimBox" data-code="' + code + '" data-name="' + esc(d.is_fop ? '' : name) + '" data-state="' + esc(d.state || 'none') + '" data-broker="' + esc(d.broker_id || '') + '" style="text-align:left"></div></section>' +
     '<section class="container-narrow" style="padding-bottom:1rem"><div class="card">' +
       '<h2 style="font-size:20px;margin:0 0 .5rem">Документи на рейс у Польщу — за хвилини</h2>' +
       '<p class="text-sm text-muted" style="margin:0 0 1rem">Реєстрація перевезення RMPD, доповнення SENT, CMR-накладна й відрядження водія в одному кабінеті. Подаємо в PUESC за вас або готуємо дані, щоб подали самі.</p>' +

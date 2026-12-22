@@ -78,7 +78,7 @@ export function renderCompany(d){
         '. Адреси, КВЕДи й контакти у відкритих даних не публікуються (воєнний стан).</p></div>' +
       '<h2 style="font-size:18px;margin:1.5rem 0 .5rem">Санкції та борги — безкоштовно</h2>' +
       '<div data-sanctions-code="' + code + '"></div><div data-erb-code="' + code + '"></div>' +
-      '<div class="card" id="buy" style="margin-top:1rem;border-color:rgba(45,217,143,.45)"><h2 style="font-size:20px;margin:0 0 .25rem">Аналіз компанії + витяг з ЄДР</h2>' +
+      '<div class="card ios-hide" id="buy" style="margin-top:1rem;border-color:rgba(45,217,143,.45)"><h2 style="font-size:20px;margin:0 0 .25rem">Аналіз компанії + витяг з ЄДР</h2>' +
         '<p class="text-sm text-muted" style="margin:0">Усе про ' + esc(name) + ' в одному звіті з висновком про ризики. Перед угодою, передоплатою чи договором.</p>' +
         '<div class="cc-locks">' +
         '<div class="cc-lock"><b>Висновок про ризики<i class="ti ti-lock"></i></b><span>червоні прапорці й що на користь</span></div>' +

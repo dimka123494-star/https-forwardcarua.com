@@ -228,7 +228,7 @@ document.addEventListener('submit',function(e){try{var f=e.target,em=f.querySele
 (function(){ try{ if (window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios'){
   document.documentElement.classList.add('ios-app');
   var st = document.createElement('style');
-  st.textContent = '.ios-app #ccCard,.ios-app .web-only,.ios-app [onclick*="payCard"],.ios-app [onclick*="topup"],.ios-app [onclick*="expertPay"],.ios-app [onclick*="buyPack"]{display:none!important}';
+  st.textContent = '.ios-app #ccCard,.ios-app .web-only,.ios-app [onclick*="payCard"],.ios-app [onclick*="topup"],.ios-app [onclick*="expertPay"],.ios-app [onclick*="buyPack"],.ios-app [onclick*="CompanyCheck.open"]{display:none!important}';
   st.textContent += 'html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}';
   // застосунок — лише перевірки: без меню й підвалу сайту, без переходів на розмитнення/каталог
   st.textContent += '.ios-app nav.nav,.ios-app footer.footer,.ios-app .vc-next,.ios-app .ios-hide{display:none!important}' +
