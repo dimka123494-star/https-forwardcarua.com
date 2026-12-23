@@ -28,12 +28,12 @@ const DocLead = (() => {
       '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
       '<div class="msg" role="alert"></div>' +
       '<button class="btn btn-primary btn-block" type="submit" style="margin-top:12px;padding:13px"><i class="ti ' + t.icon + '"></i>' + t.btn + '</button>' +
-      '<p class="hint" style="text-align:center">' + (t.price ? '<strong><span data-price="' + t.price + '">450</span> грн</strong>, карткою онлайн, лише після подання заявки. ' : '') + 'Оператор працює щодня 8:00–22:00.</p>' +
+      '<p class="hint" style="text-align:center">' + (t.price ? '<strong><span data-price="' + t.price + '">450</span> грн</strong>, карткою після перевірки даних. Не подамо — повернемо гроші. ' : '') + 'Оператор працює щодня 8:00–22:00.</p>' +
       '<p class="hint" style="text-align:center;margin-top:0">Надсилаючи, ви погоджуєтесь з <a href="/terms" target="_blank" rel="noopener">офертою</a> та <a href="/terms#privacy" target="_blank" rel="noopener">обробкою даних</a>.</p></form>';
   }
 
   function mount(box){
-    const k = box.dataset.lead; if (!T[k] || box.dataset.done) return; box.dataset.done = '1';
+    const k = box.dataset.lead, t = T[k]; if (!t || box.dataset.done) return; box.dataset.done = '1';
     box.innerHTML = html(k);
     const form = box.querySelector('form'), q = id => form.querySelector('#dl-' + id), v = id => { const e = q(id); return e ? e.value.trim() : ''; };
     const msg = form.querySelector('.msg'), btn = form.querySelector('button[type=submit]'), label = btn.innerHTML;
@@ -59,7 +59,7 @@ const DocLead = (() => {
         try{ track('doc_lead', { id: 'lead-' + d.id, kind: k, test: /ТЕСТ-CLAUDE/.test(v('note')) }); }catch(e){}
         const tg = 'https://t.me/Dimakrykun95?text=' + encodeURIComponent('Добрий день! Моя заявка з сайту №' + d.id + ', авто ' + plate);
         box.innerHTML = '<div class="card dl-card" style="text-align:center"><i class="ti ti-circle-check" style="font-size:44px;color:var(--green)"></i><h2 class="dl-h">Заявку №' + Number(d.id) + ' прийнято</h2>' +
-          '<p class="text-sm text-muted">Оператор звʼяжеться з вами й уточнить решту даних. Працюємо щодня 8:00–22:00 за Києвом.</p>' +
+          '<p class="text-sm text-muted">' + (t.price ? 'Оператор уточнить решту даних і надішле рахунок. Після оплати подамо заявку.' : 'Оператор звʼяжеться з вами й підкаже, що виправити.') + ' Працюємо щодня 8:00–22:00 за Києвом.</p>' +
           '<p class="text-sm text-muted">Щоб прискорити, надішліть у Telegram фото техпаспорта й CMR.</p>' +
           '<a class="btn rm-tg btn-block" style="margin-top:12px" target="_blank" rel="noopener" href="' + tg + '"><i class="ti ti-brand-telegram"></i>Надіслати документи в Telegram</a>' +
           '<a class="btn btn-ghost btn-block" style="margin-top:8px" href="tel:+380931104662"><i class="ti ti-phone"></i>+38 093 110 46 62</a></div>';

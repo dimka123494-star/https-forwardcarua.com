@@ -85,7 +85,7 @@ function toggleMenu(){ document.getElementById('menu').classList.toggle('open');
     try{
       const d = await call('get'), head = '<div class="text-sm text-muted">Заявка №' + Number(d.id) + ' · авто ' + esc(d.plate) + '</div><h1 class="h-md" style="margin:.35rem 0 1rem">' + esc(d.name) + '</h1>';
       if (d.state === 'paid'){
-        card('<div style="text-align:center"><i class="ti ti-circle-check" style="font-size:48px;color:var(--green)"></i>' + head + '<p>Оплачено <b>' + Number(d.amount).toLocaleString('uk-UA') + ' грн</b>. Дякуємо!</p></div>');
+        card('<div style="text-align:center"><i class="ti ti-circle-check" style="font-size:48px;color:var(--green)"></i>' + head + '<p>Оплачено <b>' + Number(d.amount).toLocaleString('uk-UA') + ' грн</b>. Дякуємо! Подаємо вашу заявку й надішлемо результат.</p></div>');
         if (back){ try{ sessionStorage.removeItem('opGo'); track('purchase', { id: 'lead-pay-' + d.id, transaction_id: 'lead-pay-' + d.id, value: Number(d.amount), currency: 'UAH' }); }catch(e){} }
         return;
       }
@@ -96,7 +96,7 @@ function toggleMenu(){ document.getElementById('menu').classList.toggle('open');
       card(head + (back ? '<div class="msg show" style="border:.5px solid var(--border);margin-bottom:1rem">Підтвердження оплати ще не надійшло. Якщо гроші списано, не платіть удруге, а напишіть нам.</div>' : '') +
         '<div class="spread" style="margin-bottom:1rem"><span>До сплати</span><b style="font-size:28px">' + Number(d.amount).toLocaleString('uk-UA') + ' грн</b></div>' +
         '<button class="btn btn-primary btn-block" id="opPay" style="padding:14px"><i class="ti ti-credit-card"></i>Оплатити карткою</button><div class="msg" id="opMsg" role="alert"></div>' +
-        '<p class="hint" style="text-align:center">Оплата через WayForPay. Дані картки ми не бачимо. <a href="/terms" target="_blank" rel="noopener">Оферта</a></p>');
+        '<p class="text-sm text-muted" style="text-align:center;margin-top:12px">Подамо заявку після оплати. Не зареєструємо — повернемо всю суму.</p><p class="hint" style="text-align:center">Оплата через WayForPay. Дані картки ми не бачимо. <a href="/terms" target="_blank" rel="noopener">Оферта</a></p>');
       document.getElementById('opPay').onclick = async e => {
         const b = e.currentTarget; b.disabled = true;
         try{
