@@ -28,7 +28,7 @@ const DocLead = (() => {
       '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
       '<div class="msg" role="alert"></div>' +
       '<button class="btn btn-primary btn-block" type="submit" style="margin-top:12px;padding:13px"><i class="ti ' + t.icon + '"></i>' + t.btn + '</button>' +
-      '<p class="hint" style="text-align:center">' + (t.price ? '<strong><span data-price="' + t.price + '">450</span> грн</strong>, оплата лише після подання заявки. ' : '') + 'Оператор працює щодня 8:00–22:00.</p>' +
+      '<p class="hint" style="text-align:center">' + (t.price ? '<strong><span data-price="' + t.price + '">450</span> грн</strong>, карткою онлайн, лише після подання заявки. ' : '') + 'Оператор працює щодня 8:00–22:00.</p>' +
       '<p class="hint" style="text-align:center;margin-top:0">Надсилаючи, ви погоджуєтесь з <a href="/terms" target="_blank" rel="noopener">офертою</a> та <a href="/terms#privacy" target="_blank" rel="noopener">обробкою даних</a>.</p></form>';
   }
 

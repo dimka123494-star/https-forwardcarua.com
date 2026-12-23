@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Оплата заявки | МитнийБрокер</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="origin">
+<meta name="theme-color" content="#0F2942">
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18171698074"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'AW-18171698074', { allow_enhanced_conversions: true });
+  gtag('config', 'G-19NJK32NMN');
+</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="/">Митний<span>Брокер</span></a>
+  <div class="nav-links"><a class="nav-link" href="/rmpd">Заявка RMPD</a><a class="nav-link" href="/perevezennya">Біржа вантажів</a><a class="nav-link" href="/punkty-propusku">Брокери на кордоні</a><a class="nav-link" href="/">Митні брокери</a><a class="nav-link" href="/dlya-perevizhnykiv">Перевізникам</a></div>
+  <div class="nav-actions">
+    <a class="btn btn-ghost btn-sm" id="loginBtn" href="/vhid?next=%2Fkabinet%23rmpd">Увійти</a>
+    <a class="btn btn-primary btn-sm rm-cta" data-cta="nav" href="/rmpd#forma">Подати заявку</a>
+    <button class="nav-burger" onclick="toggleMenu()" aria-label="Меню"><i class="ti ti-menu-2"></i></button>
+  </div>
+</nav>
+<div class="mobile-menu" id="menu"><a href="/rmpd">Заявка RMPD</a><a href="/perevezennya">Біржа вантажів ВантажПоруч</a><a href="/perevirka-perevizhnyka">Перевірка перевізника за ЄДРПОУ</a><a href="/punkty-propusku">Митні брокери на кордоні</a><a href="/">Каталог митних брокерів</a><a href="/dlya-perevizhnykiv">Перевізникам</a><a href="/vhid?next=%2Fkabinet%23rmpd" id="menuAuth">Увійти в кабінет</a></div>
+
+<div class="page"><main class="container" style="max-width:520px;padding-top:3rem;padding-bottom:3rem"><div id="op"><p class="text-sm text-muted">Завантаження…</p></div></main></div>
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <div class="footer-brand">Митний<span>Брокер</span></div>
+      <p class="footer-text">Документи для перевізників, біржа вантажів і каталог митних брокерів України.</p>
+    </div>
+    <div>
+      <div class="footer-col-title">Перевізникам</div>
+      <div class="footer-links">
+        <a href="/rmpd">Заявка RMPD</a>
+        <a href="/perevezennya">Біржа вантажів ВантажПоруч</a>
+        <a href="/rozshyfrovka-vin">Розшифровка VIN-коду</a>
+        <a href="/perevirka-kompanii">Перевірка компанії за ЄДРПОУ</a>
+        <a href="/perevirka-perevizhnyka">Перевірка перевізника за ЄДРПОУ</a>
+        <a href="/perevirka-avto">Перевірка авто за номером</a>
+  <a href="/app">Застосунок НомерОК</a>
+        <a href="/punkty-propusku">Брокери в пунктах пропуску</a>
+        <a href="/dlya-perevizhnykiv">Для перевізників</a>
+        <a href="/statti/">Статті</a>
+      </div>
+    </div>
+    <div>
+      <div class="footer-col-title">Документи</div>
+      <div class="footer-links">
+        <a href="/terms">Публічна оферта</a>
+        <a href="/terms#refund">Повернення коштів</a>
+        <a href="/terms#privacy">Конфіденційність</a>
+      </div>
+    </div>
+    <div>
+      <div class="footer-col-title">Контакти</div>
+      <div class="footer-links"><a href="mailto:custom@forwardcarua.com">custom@forwardcarua.com</a><a href="tel:+380931104662">+38 093 110 46 62</a><a href="tel:+380981722342">+38 098 172 23 42</a><a href="https://t.me/Dimakrykun95" target="_blank" rel="noopener">Telegram</a><span>Заявки RMPD: щодня 8:00–22:00</span></div>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2026 ТОВ «ФОРВАРД КАР ЮА» · ЄДРПОУ 45002097<br>45400, Волинська обл., м. Нововолинськ, вул. Святого Володимира, 23, офіс 1</div>
+</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/db.js"></script>
+<script>
+function toggleMenu(){ document.getElementById('menu').classList.toggle('open'); }
+(() => {
+  const box = document.getElementById('op'), t = new URLSearchParams(location.search).get('t') || '';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+  const HELP = '<p class="hint" style="text-align:center;margin-top:1rem">Питання: <a href="tel:+380931104662">+38 093 110 46 62</a> або <a href="https://t.me/Dimakrykun95" target="_blank" rel="noopener">Telegram</a></p>';
+  const card = h => { box.innerHTML = '<div class="card" style="padding:24px">' + h + HELP + '</div>'; };
+  const call = async action => { const r = await fetch(SUPABASE_URL + '/functions/v1/lead-pay', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON }, body: JSON.stringify({ action, token: t }) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || 'error'), { code: r.status }); return d; };
+  let tries = 0, back = false; try{ back = sessionStorage.getItem('opGo') === t; }catch(e){}
+  async function load(){
+    try{
+      const d = await call('get'), head = '<div class="text-sm text-muted">Заявка №' + Number(d.id) + ' · авто ' + esc(d.plate) + '</div><h1 class="h-md" style="margin:.35rem 0 1rem">' + esc(d.name) + '</h1>';
+      if (d.state === 'paid'){
+        card('<div style="text-align:center"><i class="ti ti-circle-check" style="font-size:48px;color:var(--green)"></i>' + head + '<p>Оплачено <b>' + Number(d.amount).toLocaleString('uk-UA') + ' грн</b>. Дякуємо!</p></div>');
+        if (back){ try{ sessionStorage.removeItem('opGo'); track('purchase', { id: 'lead-pay-' + d.id, transaction_id: 'lead-pay-' + d.id, value: Number(d.amount), currency: 'UAH' }); }catch(e){} }
+        return;
+      }
+      if (d.state === 'cancelled') return card(head + '<p class="text-sm text-muted">Заявку скасовано, оплата не потрібна.</p>');
+      if (d.state === 'no_bill') return card(head + '<p class="text-sm text-muted">Рахунок ще не виставлено. Оператор повідомить, коли можна оплатити.</p>');
+      // щойно повернулись із WayForPay: підтвердження може прийти за кілька секунд
+      if (back && tries++ < 8){ box.innerHTML = '<div class="card" style="padding:24px"><p>Перевіряємо оплату…</p><p class="text-sm text-muted">Зачекайте кілька секунд, не платіть удруге.</p></div>'; return setTimeout(load, 2500); }
+      card(head + (back ? '<div class="msg show" style="border:.5px solid var(--border);margin-bottom:1rem">Підтвердження оплати ще не надійшло. Якщо гроші списано, не платіть удруге, а напишіть нам.</div>' : '') +
+        '<div class="spread" style="margin-bottom:1rem"><span>До сплати</span><b style="font-size:28px">' + Number(d.amount).toLocaleString('uk-UA') + ' грн</b></div>' +
+        '<button class="btn btn-primary btn-block" id="opPay" style="padding:14px"><i class="ti ti-credit-card"></i>Оплатити карткою</button><div class="msg" id="opMsg" role="alert"></div>' +
+        '<p class="hint" style="text-align:center">Оплата через WayForPay. Дані картки ми не бачимо. <a href="/terms" target="_blank" rel="noopener">Оферта</a></p>');
+      document.getElementById('opPay').onclick = async e => {
+        const b = e.currentTarget; b.disabled = true;
+        try{
+          const x = await call('checkout'), f = document.createElement('form'); f.method = 'POST'; f.action = 'https://secure.wayforpay.com/pay'; f.acceptCharset = 'utf-8';
+          for (const [k, v] of Object.entries(x.form)) for (const y of Array.isArray(v) ? v : [v]){ const i = document.createElement('input'); i.type = 'hidden'; i.name = Array.isArray(v) ? k + '[]' : k; i.value = y; f.appendChild(i); }
+          try{ sessionStorage.setItem('opGo', t); }catch(e){}
+          document.body.appendChild(f); f.submit();
+        }catch(err){ if (err.code === 409) return load(); b.disabled = false; const m = document.getElementById('opMsg'); m.className = 'msg show msg-err'; m.textContent = 'Не вдалося відкрити оплату. Спробуйте ще раз або напишіть нам.'; }
+      };
+    }catch(e){ card(e.code === 404 ? '<h1 class="h-md">Рахунок не знайдено</h1><p class="text-sm text-muted">Перевірте посилання або напишіть нам.</p>' : '<h1 class="h-md">Не вдалося завантажити</h1><p class="text-sm text-muted">Оновіть сторінку за хвилину.</p>'); }
+  }
+  load();
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+})();
+</script>
+</body>
+</html>

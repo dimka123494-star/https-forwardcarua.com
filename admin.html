@@ -294,7 +294,7 @@
     <section class="cab-pane" id="pane-leads">
       <div class="spread" style="margin-bottom:1rem"><h1 class="h-md">Заявки без реєстрації <span class="text-sm text-muted" id="ldTotal"></span></h1>
         <select class="input" style="width:190px" id="ldF" onchange="renderLeads()"><option value="open">До опрацювання</option><option value="">Всі</option></select></div>
-      <p class="hint" style="margin-bottom:1rem">Заявки з форм на сторінках RMPD, SENT і «Перевірити RMPD». Звʼяжіться з клієнтом, уточніть дані, подайте документ у PUESC і закрийте заявку.</p>
+      <p class="hint" style="margin-bottom:1rem">Заявки з форм на сторінках RMPD, SENT і «Перевірити RMPD». Звʼяжіться з клієнтом, уточніть дані й подайте документ у PUESC. Потім натисніть «Виставити рахунок» і надішліть клієнту посилання: він оплатить карткою, а вам прийде Telegram.</p>
       <div id="ldList"></div>
     </section>
 
@@ -633,7 +633,9 @@ async function loadLeads(){
   const sb = await sbReady();
   const { data, error } = await sb.from('doc_leads').select('*').order('created_at', { ascending: false }).limit(500);
   if (error) throw error;
-  docLeads = data || []; renderLeads();
+  docLeads = data || [];
+  try{ (await servicePrices()).forEach(p => { ldPrices[p.code] = Number(p.price); }); }catch(e){}
+  renderLeads();
 }
 function renderLeads(){
   const f = document.getElementById('ldF').value, list = docLeads.filter(r => !f || r.status === 'new' || r.status === 'in_progress');
@@ -645,10 +647,24 @@ function renderLeads(){
       '<div class="text-xs text-muted">' + at + ' · ' + LD_ST[r.status] + (r.source ? ' · ' + esc(r.source) : '') + '</div>' +
       '<div class="text-sm" style="margin:8px 0;line-height:1.7">' + [r.route_from || r.route_to ? 'Маршрут: ' + esc(r.route_from || '?') + ' → ' + esc(r.route_to || '?') : '', r.entry_date ? 'Вʼїзд: ' + r.entry_date.split('-').reverse().join('.') : '',
         r.doc_number ? 'Номер документа: ' + esc(r.doc_number) : '', r.note ? 'Коментар: ' + esc(r.note) : '', 'Відповісти: ' + (LD_VIA[r.contact_via] || 'не вказано')].filter(Boolean).join('<br>') + '</div>' +
+      (r.paid_at ? '<div class="msg show msg-ok" style="margin-bottom:10px">💳 Оплачено ' + Number(r.paid_amount) + ' грн, ' + new Date(r.paid_at).toLocaleString('uk-UA', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Kyiv' }) + '</div>' :
+        r.status === 'cancelled' ? '' : '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center"><input class="input" type="number" min="1" max="50000" step="1" id="ld-sum-' + r.id + '" style="width:110px" value="' + (r.amount || ldPrice(r.kind)) + '" aria-label="Сума, грн"> грн <button class="btn btn-primary btn-sm" onclick="billLead(' + r.id + ')">' + (r.amount ? 'Скопіювати рахунок' : 'Виставити рахунок') + '</button></div>') +
       '<div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn btn-ghost btn-sm" href="tel:+' + d + '">' + esc(r.phone) + '</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://t.me/+' + d + '">Telegram</a>' +
       '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/' + d + '">WhatsApp</a><a class="btn btn-ghost btn-sm" href="viber://chat?number=%2B' + d + '">Viber</a>' +
       '<select class="input" style="width:150px" onchange="setLead(' + r.id + ', this.value)">' + Object.keys(LD_ST).map(k => '<option value="' + k + '"' + (k === r.status ? ' selected' : '') + '>' + LD_ST[k] + '</option>').join('') + '</select></div></div>';
   }).join('') : '<div class="card text-sm text-muted">Нових заявок немає</div>';
+}
+let ldPrices = {};
+const ldPrice = k => ldPrices[k] || (k === 'rmpd_fix' ? '' : 450);
+// суму зберігаємо в заявці, посилання на оплату — в буфер (або в системне «Поділитися» на телефоні)
+async function billLead(id){
+  const r = docLeads.find(x => x.id === id), sum = Number(document.getElementById('ld-sum-' + id).value);
+  if (!(sum >= 1 && sum <= 50000)) return showToast('Вкажіть суму', 'error');
+  const url = location.origin + '/oplata?t=' + r.pay_token, text = 'Рахунок за ' + (r.kind === 'sent' ? 'SENT' : 'RMPD') + ', авто ' + r.plate + ': ' + sum + ' грн. Оплата карткою: ' + url;
+  const save = async () => { const sb = await sbReady(); const { error } = await sb.from('doc_leads').update({ amount: sum, updated_at: new Date().toISOString() }).eq('id', id); if (error) throw error; r.amount = sum; };
+  try{ await save(); }catch(e){ console.error(e); return showToast('Не вдалося зберегти суму', 'error'); }
+  renderLeads();
+  try{ await navigator.clipboard.writeText(text); showToast('Рахунок скопійовано, надішліть його клієнту'); }catch(e){ prompt('Скопіюйте й надішліть клієнту:', text); }
 }
 async function setLead(id, status){
   const sb = await sbReady();
