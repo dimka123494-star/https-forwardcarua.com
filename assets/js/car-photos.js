@@ -12,12 +12,15 @@ const CarPhotos = (() => {
     return res.ok ? res.json() : [];
   }
 
+  // у застосунку НомерОК (iOS) фото від користувачів не показуємо й не приймаємо: без контенту користувачів — так заявлено в App Store
+  const IOS = () => document.documentElement.classList.contains('ios-app');
   function scan(root){
+    if (IOS()) return;
     (root || document).querySelectorAll('.cp-mount:not([data-done])').forEach(el => { el.dataset.done = '1'; mount(el, el.dataset.plate, el.dataset.compact === '1'); });
   }
 
   async function mount(el, plate, compact){
-    if (!el || !plate) return;
+    if (!el || !plate || IOS()) return;
     let photos = [];
     try{ photos = await list(plate); }catch(e){}
     const scope = el.closest('.vc-card, .modal, main, #zv') || document;
