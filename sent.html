@@ -57,6 +57,11 @@
   .rm-more i{font-size:22px;color:var(--blue);display:block;margin-bottom:.5rem}
   .rm-tg{background:#229ED9;color:#fff;border:0}
   .rm-tg:hover{background:#1c8cc2;color:#fff}
+  .dl-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);grid-template-areas:"t f" "r f";gap:0 40px;grid-template-rows:auto 1fr}
+  .dl-text{grid-area:t}.dl-rest{grid-area:r}.dl-form{grid-area:f;scroll-margin-top:80px}
+  .dl-card .dl-2{grid-template-columns:1fr 1fr}.dl-card ::placeholder{text-transform:none}
+  .dl-card{padding:20px}.dl-h{font-size:20px;margin:0 0 .35rem}
+  @media(max-width:900px){.dl-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "f" "r";grid-template-rows:none}.dl-form{margin:1.25rem 0 .5rem}}
   .rm-sticky{display:none}
   @media(max-width:700px){
     .rm-sticky{display:flex;gap:8px;position:fixed;left:12px;right:12px;bottom:12px;z-index:50}
@@ -71,7 +76,7 @@
   <div class="nav-links"><a class="nav-link" href="/rmpd">RMPD</a><a class="nav-link active" href="/sent">SENT</a><a class="nav-link" href="/cmr-nakladna">CMR</a><a class="nav-link" href="/vidryadzhennya-vodiya">Відрядження водія</a><a class="nav-link" href="/perevezennya">Біржа вантажів</a></div>
   <div class="nav-actions">
     <a class="btn btn-ghost btn-sm" id="loginBtn" href="/vhid?next=%2Fkabinet%23sent">Увійти</a>
-    <a class="btn btn-primary btn-sm rm-cta" data-cta="nav" href="/vhid?role=carrier&next=%2Fkabinet%23sent">Доповнити SENT</a>
+    <a class="btn btn-primary btn-sm rm-cta" data-cta="nav" href="#forma">Доповнити SENT</a>
     <button class="nav-burger" onclick="toggleMenu()" aria-label="Меню"><i class="ti ti-menu-2"></i></button>
   </div>
 </nav>
@@ -80,15 +85,19 @@
 <div class="page">
   <section class="container rm-hero">
     <div class="crumbs"><a href="/">МитнийБрокер</a> › SENT</div>
+    <div class="dl-grid"><div class="dl-text">
     <h1 class="h-lg">Доповнення SENT для перевізника —<br><span style="color:var(--green)">без помилок у PUESC</span></h1>
-    <p class="lead" style="font-size:17px;color:var(--muted-strong);max-width:660px;line-height:1.7;margin-top:1rem">Польський партнер створив заявку SENT і надіслав вам номер та ключ KD-…? Впишіть їх у кабінеті — дані перевізника, авто, локатора й рейсу підставимо самі, перевіримо формат за офіційною схемою PUESC і внесемо в систему за вас. Або візьміть готові дані й подайте самі.</p>
-    <div class="row" style="margin-top:1.75rem">
-      <a class="btn btn-primary rm-cta" data-cta="hero" href="/vhid?role=carrier&next=%2Fkabinet%23sent" style="padding:13px 26px;font-size:15px"><i class="ti ti-map-pin-check"></i>Доповнити SENT</a>
+    <p class="lead" style="font-size:17px;color:var(--muted-strong);max-width:660px;line-height:1.7;margin-top:1rem">Польський партнер створив заявку SENT і надіслав вам номер та ключ KD-…? Залиште номер авто й телефон — перевіримо формат за офіційною схемою PUESC і внесемо ваші дані в систему за вас.</p>
+    </div>
+    <div class="dl-form" id="forma" data-lead="sent"></div>
+    <div class="dl-rest">
+    <div class="row" style="margin-top:1.25rem">
       <a class="btn rm-tg" data-tg="hero" href="https://t.me/Dimakrykun95?text=%D0%94%D0%BE%D0%B1%D1%80%D0%B8%D0%B9%20%D0%B4%D0%B5%D0%BD%D1%8C%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%BE%20%D0%B4%D0%BE%D0%BF%D0%BE%D0%B2%D0%BD%D0%B8%D1%82%D0%B8%20SENT.%20%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20SENT%20%D1%96%20%D0%BA%D0%BB%D1%8E%D1%87%3A%20%2C%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B0%D0%B2%D1%82%D0%BE%3A%20" target="_blank" rel="noopener" style="padding:13px 22px;font-size:15px"><i class="ti ti-brand-telegram"></i>Написати в Telegram</a>
     </div>
-    <p class="text-sm" style="margin-top:.6rem;color:var(--muted-strong)"><i class="ti ti-bolt"></i> Без реєстрації: напишіть у Telegram номер авто й маршрут — оформимо й надішлемо номер за 30–60 хв. Оплата після реєстрації заявки.</p>
+    <p class="text-sm" style="margin-top:.6rem;color:var(--muted-strong)">Зручніше листуванням? Надішліть у Telegram номер авто й маршрут — оформимо заявку там.</p>
     <p class="text-sm" data-team="welcome_bonus" hidden style="margin-top:1rem;color:var(--green)"><i class="ti ti-gift"></i> <strong><span data-price="welcome_bonus">100</span> грн на перший документ</strong> — даруємо після реєстрації</p>
     <div class="rm-trust"><span><i class="ti ti-gps"></i>Номер локатора перевіряємо з контрольною цифрою</span><span><i class="ti ti-copy-check"></i>Дані з рейсу RMPD — одним натиском</span><span><i class="ti ti-coin"></i>Оплата лише за подану заявку</span><span><i class="ti ti-brand-telegram"></i>Статус у кабінеті й Telegram</span></div>
+    </div></div>
   </section>
 
   <section class="container seo">
@@ -99,13 +108,13 @@
 
   <section class="container seo" id="tsiny">
     <h2>Ціна</h2>
-    <div class="rm-plans"><div class="card rm-plan best"><span class="tag">Найпопулярніше</span><div style="font-weight:600;font-size:17px">👨‍💼 Подає оператор</div><div class="price"><span data-price="sent">450</span> грн</div><div class="text-sm text-muted">за подану заявку</div><ul><li>Вписуєте номер SENT і ключ — решту підставимо</li><li>Перевіряємо формат кожного поля за схемою PUESC</li><li>Вносимо дані в PUESC від імені перевізника</li><li>Сума заморожується й списується лише після подачі</li><li>Статус і уточнення — у кабінеті й Telegram</li></ul><a class="btn btn-primary btn-block rm-cta" data-cta="plan_team" href="/vhid?role=carrier&next=%2Fkabinet%23sent">Доповнити SENT</a></div><div class="card rm-plan"><div style="font-weight:600;font-size:17px">🙋 Подаю сам</div><div class="price"><span data-price="sent_self">100</span> грн</div><div class="text-sm text-muted">за перевірку й підготовку даних</div><ul><li>Та сама форма й ті самі перевірки</li><li>Дані з польськими назвами полів PUESC — копіюєте одним дотиком</li><li>Покрокова інструкція до форми доповнення</li><li>Потрібен власний акаунт на puesc.gov.pl</li></ul><a class="btn btn-ghost btn-block rm-cta" data-cta="plan_self" href="/vhid?role=carrier&next=%2Fkabinet%23sent">Доповнити SENT</a></div></div>
+    <div class="rm-plans"><div class="card rm-plan best"><span class="tag">Найпопулярніше</span><div style="font-weight:600;font-size:17px">👨‍💼 Подає оператор</div><div class="price"><span data-price="sent">450</span> грн</div><div class="text-sm text-muted">за подану заявку</div><ul><li>Вписуєте номер SENT і ключ — решту підставимо</li><li>Перевіряємо формат кожного поля за схемою PUESC</li><li>Вносимо дані в PUESC від імені перевізника</li><li>Сума заморожується й списується лише після подачі</li><li>Статус і уточнення — у кабінеті й Telegram</li></ul><a class="btn btn-primary btn-block rm-cta" data-cta="plan_team" href="#forma">Доповнити SENT</a></div><div class="card rm-plan"><div style="font-weight:600;font-size:17px">🙋 Подаю сам</div><div class="price"><span data-price="sent_self">100</span> грн</div><div class="text-sm text-muted">за перевірку й підготовку даних</div><ul><li>Та сама форма й ті самі перевірки</li><li>Дані з польськими назвами полів PUESC — копіюєте одним дотиком</li><li>Покрокова інструкція до форми доповнення</li><li>Потрібен власний акаунт на puesc.gov.pl</li></ul><a class="btn btn-ghost btn-block rm-cta" data-cta="plan_self" href="/vhid?role=carrier&next=%2Fkabinet%23sent">Доповнити SENT</a></div></div>
     <p class="text-xs text-muted">Оплата з балансу кабінету: карткою від 200 грн (зараховується одразу) або рахунком для ТОВ / ФОП. Без абонплати. Баланс спільний для RMPD, SENT, CMR і відрядження.</p>
   </section>
 
   <section class="container seo" id="yak">
     <h2>Як це працює</h2>
-    <div class="rm-steps"><div class="card"><h3>Номер і ключ від партнера</h3><p>Польський відправник чи одержувач надсилає вам номер SENT і ключ перевізника KD-…</p></div><div class="card"><h3>Форма в кабінеті</h3><p>Впишіть номер і ключ. Авто, локатор, дати й пункт пропуску підставляться з вашого рейсу RMPD.</p></div><div class="card"><h3>Перевірка</h3><p>Сервіс перевіряє формат номера, ключа й локатора (з контрольною цифрою) ще до подачі.</p></div><div class="card"><h3>Подача</h3><p>Оператор вносить дані в PUESC, а ви отримуєте статус у кабінеті й Telegram.</p></div></div>
+    <div class="rm-steps"><div class="card"><h3>Номер і ключ від партнера</h3><p>Польський відправник чи одержувач надсилає вам номер SENT і ключ перевізника KD-…</p></div><div class="card"><h3>Коротка заявка</h3><p>Залиште авто й телефон без реєстрації. Ключ, локатор і дати уточнить оператор. У кабінеті можна заповнити все самостійно.</p></div><div class="card"><h3>Перевірка</h3><p>Сервіс перевіряє формат номера, ключа й локатора (з контрольною цифрою) ще до подачі.</p></div><div class="card"><h3>Подача</h3><p>Оператор вносить дані в PUESC, а ви отримуєте статус у кабінеті й Telegram.</p></div></div>
   </section>
 
   <section class="container seo">
@@ -115,14 +124,14 @@
 
   <section class="container seo">
     <div class="cta-band"><h3>Доповнити SENT — у кабінеті за кілька хвилин</h3><p>Реєстрація займає хвилину. Дані перевізника, авто й водіїв запамʼятовуються для наступних рейсів.</p>
-      <div class="row"><a class="btn btn-primary rm-cta" data-cta="band" href="/vhid?role=carrier&next=%2Fkabinet%23sent"><i class="ti ti-map-pin-check"></i>Доповнити SENT</a><a class="btn btn-ghost" href="tel:+380931104662"><i class="ti ti-phone"></i>+38 093 110 46 62</a></div>
+      <div class="row"><a class="btn btn-primary rm-cta" data-cta="band" href="#forma"><i class="ti ti-map-pin-check"></i>Доповнити SENT</a><a class="btn btn-ghost" href="tel:+380931104662"><i class="ti ti-phone"></i>+38 093 110 46 62</a></div>
     </div>
     <h2 style="font-size:22px">Інші документи для перевізників</h2>
     <div class="rm-more"><a class="card" href="/rmpd"><i class="ti ti-file-certificate"></i><strong>Заявка RMPD</strong><p class="text-sm text-muted">Реєстрація перевезення Польщею — подаємо за вас.</p></a><a class="card" href="/cmr-nakladna"><i class="ti ti-file-text"></i><strong>CMR-накладна</strong><p class="text-sm text-muted">Заповнена CMR з рейсу на 3 примірники.</p></a><a class="card" href="/vidryadzhennya-vodiya"><i class="ti ti-id"></i><strong>Відрядження водія</strong><p class="text-sm text-muted">Бланк Potwierdzenie і дані для PIP.</p></a></div>
   </section>
 </div>
 
-<div class="rm-sticky"><a class="btn rm-tg" data-tg="sticky" href="https://t.me/Dimakrykun95?text=%D0%94%D0%BE%D0%B1%D1%80%D0%B8%D0%B9%20%D0%B4%D0%B5%D0%BD%D1%8C%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%BE%20%D0%B4%D0%BE%D0%BF%D0%BE%D0%B2%D0%BD%D0%B8%D1%82%D0%B8%20SENT.%20%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20SENT%20%D1%96%20%D0%BA%D0%BB%D1%8E%D1%87%3A%20%2C%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B0%D0%B2%D1%82%D0%BE%3A%20" target="_blank" rel="noopener"><i class="ti ti-brand-telegram"></i>Telegram</a><a class="btn btn-primary rm-cta" data-cta="sticky" href="/vhid?role=carrier&next=%2Fkabinet%23sent"><i class="ti ti-map-pin-check"></i>Форма</a></div>
+<div class="rm-sticky"><a class="btn rm-tg" data-tg="sticky" href="https://t.me/Dimakrykun95?text=%D0%94%D0%BE%D0%B1%D1%80%D0%B8%D0%B9%20%D0%B4%D0%B5%D0%BD%D1%8C%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%BE%20%D0%B4%D0%BE%D0%BF%D0%BE%D0%B2%D0%BD%D0%B8%D1%82%D0%B8%20SENT.%20%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20SENT%20%D1%96%20%D0%BA%D0%BB%D1%8E%D1%87%3A%20%2C%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B0%D0%B2%D1%82%D0%BE%3A%20" target="_blank" rel="noopener"><i class="ti ti-brand-telegram"></i>Telegram</a><a class="btn btn-primary rm-cta" data-cta="sticky" href="#forma"><i class="ti ti-map-pin-check"></i>Форма</a></div>
 
 <footer class="footer">
   <div class="footer-inner">
@@ -162,6 +171,7 @@
 </footer>
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/db.js"></script>
+<script src="/assets/js/doc-lead.js"></script>
 <script>
 function toggleMenu(){ document.getElementById('menu').classList.toggle('open'); }
 document.querySelectorAll('.rm-cta').forEach(a => a.addEventListener('click', () => { try { track('sent_landing_cta', { place: a.dataset.cta }); } catch(e){} }));

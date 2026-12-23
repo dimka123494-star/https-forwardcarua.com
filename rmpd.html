@@ -65,6 +65,11 @@
   .rm-more i{font-size:22px;color:var(--blue);display:block;margin-bottom:.5rem}
   .rm-tg{background:#229ED9;color:#fff;border:0}
   .rm-tg:hover{background:#1c8cc2;color:#fff}
+  .dl-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);grid-template-areas:"t f" "r f";gap:0 40px;grid-template-rows:auto 1fr}
+  .dl-text{grid-area:t}.dl-rest{grid-area:r}.dl-form{grid-area:f;scroll-margin-top:80px}
+  .dl-card .dl-2{grid-template-columns:1fr 1fr}.dl-card ::placeholder{text-transform:none}
+  .dl-card{padding:20px}.dl-h{font-size:20px;margin:0 0 .35rem}
+  @media(max-width:900px){.dl-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "f" "r";grid-template-rows:none}.dl-form{margin:1.25rem 0 .5rem}}
   .rm-sticky{display:none}
   @media(max-width:700px){
     .rm-sticky{display:flex;gap:8px;position:fixed;left:12px;right:12px;bottom:12px;z-index:50}
@@ -79,7 +84,7 @@
   <div class="nav-links"><a class="nav-link active" href="/rmpd">Заявка RMPD</a><a class="nav-link" href="/perevezennya">Біржа вантажів</a><a class="nav-link" href="/punkty-propusku">Брокери на кордоні</a><a class="nav-link" href="/">Митні брокери</a><a class="nav-link" href="/dlya-perevizhnykiv">Перевізникам</a></div>
   <div class="nav-actions">
     <a class="btn btn-ghost btn-sm" id="loginBtn" href="/vhid?next=%2Fkabinet%23rmpd">Увійти</a>
-    <a class="btn btn-primary btn-sm rm-cta" data-cta="nav" href="/vhid?role=carrier&next=%2Fkabinet%23rmpd">Подати заявку</a>
+    <a class="btn btn-primary btn-sm rm-cta" data-cta="nav" href="#forma">Подати заявку</a>
     <button class="nav-burger" onclick="toggleMenu()" aria-label="Меню"><i class="ti ti-menu-2"></i></button>
   </div>
 </nav>
@@ -88,20 +93,24 @@
 <div class="page">
   <section class="container rm-hero">
     <div class="crumbs"><a href="/">МитнийБрокер</a> › Заявка RMPD</div>
+    <div class="dl-grid"><div class="dl-text">
     <h1 class="h-lg">Заявка RMPD на вʼїзд у Польщу —<br><span style="color:var(--green)">без помилок і штрафів</span></h1>
-    <p class="lead" style="font-size:17px;color:var(--muted-strong);max-width:660px;line-height:1.7;margin-top:1rem">Заповніть коротку форму українською — ми переведемо дані в латиницю, перевіримо помилки, за які штрафують, подамо заявку в PUESC і надішлемо номер RMPD у кабінет і Telegram. Або візьміть перевірені дані й подайте самі.</p>
-    <div class="row" style="margin-top:1.75rem">
-      <a class="btn btn-primary rm-cta" data-cta="hero" href="/vhid?role=carrier&next=%2Fkabinet%23rmpd" style="padding:13px 26px;font-size:15px"><i class="ti ti-file-certificate"></i>Подати заявку RMPD</a>
+    <p class="lead" style="font-size:17px;color:var(--muted-strong);max-width:660px;line-height:1.7;margin-top:1rem">Залиште номер авто, маршрут і телефон. Перевіримо дані на помилки, за які штрафують, подамо заявку в PUESC і надішлемо вам номер RMPD.</p>
+    </div>
+    <div class="dl-form" id="forma" data-lead="rmpd"></div>
+    <div class="dl-rest">
+    <div class="row" style="margin-top:1.25rem">
       <a class="btn rm-tg" data-tg="hero" href="https://t.me/Dimakrykun95?text=%D0%94%D0%BE%D0%B1%D1%80%D0%B8%D0%B9%20%D0%B4%D0%B5%D0%BD%D1%8C%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%B0%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20RMPD.%20%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B0%D0%B2%D1%82%D0%BE/%D0%BF%D1%80%D0%B8%D1%87%D0%B5%D0%BF%D0%B0%3A%20%2C%20%D0%BC%D0%B0%D1%80%D1%88%D1%80%D1%83%D1%82%3A%20%2C%20%D0%B4%D0%B0%D1%82%D0%B0%20%D0%B7%D0%B0%D1%97%D0%B7%D0%B4%D1%83%3A%20" target="_blank" rel="noopener" style="padding:13px 22px;font-size:15px"><i class="ti ti-brand-telegram"></i>Написати в Telegram</a>
     </div>
-    <p class="text-sm" style="margin-top:.6rem;color:var(--muted-strong)"><i class="ti ti-bolt"></i> Без реєстрації: напишіть у Telegram номер авто й маршрут — оформимо й надішлемо номер за 30–60 хв. Оплата після реєстрації заявки.</p>
+    <p class="text-sm" style="margin-top:.6rem;color:var(--muted-strong)">Зручніше листуванням? Надішліть у Telegram номер авто й маршрут — оформимо заявку там.</p>
     <p class="text-sm" data-team="welcome_bonus" hidden style="margin-top:1rem;color:var(--green)"><i class="ti ti-gift"></i> <strong><span data-price="welcome_bonus">100</span> грн на перший документ</strong> — даруємо після реєстрації</p>
     <div class="rm-trust">
       <span><i class="ti ti-clock"></i>Номер за 30–60 хв, щодня 8:00–22:00</span>
-      <span><i class="ti ti-shield-check"></i>Перевіряємо кожну заявку в RMPD406</span>
+      <span><i class="ti ti-shield-check"></i><a href="/perevirka-rmpd">Перевірити свою RMPD (406)</a></span>
       <span><i class="ti ti-coin"></i>Оплата лише за зареєстровану заявку</span>
       <span><i class="ti ti-brand-telegram"></i>Номер і нагадування в Telegram</span>
     </div>
+    </div></div>
   </section>
 
   <section class="container seo">
@@ -129,7 +138,7 @@
           <li>Сума заморожується й списується лише після реєстрації</li>
           <li>Оновлення заявки (інше авто, дата, пункт) — безкоштовно</li>
         </ul>
-        <a class="btn btn-primary btn-block rm-cta" data-cta="plan_team" href="/vhid?role=carrier&next=%2Fkabinet%23rmpd">Подати через оператора</a>
+        <a class="btn btn-primary btn-block rm-cta" data-cta="plan_team" href="#forma">Подати через оператора</a>
       </div>
       <div class="card rm-plan">
         <div style="font-weight:600;font-size:17px">🙋 Подаю сам</div>
@@ -151,10 +160,10 @@
   <section class="container seo" id="yak">
     <h2>Як це працює</h2>
     <div class="rm-steps">
-      <div class="card"><h3>Реєстрація за хвилину</h3><p>Email і пароль. Дані перевізника вводите один раз — далі вони підставляються самі.</p></div>
-      <div class="card"><h3>Коротка форма українською</h3><p>Авто, маршрут, дата й вантаж. Назву й адресу польської чи європейської компанії підтягнемо за NIP або VAT.</p></div>
+      <div class="card"><h3>Коротка заявка</h3><p>Авто, маршрут, дата й телефон. Реєстрація не потрібна.</p></div>
+      <div class="card"><h3>Уточнення з оператором</h3><p>Оператор попросить фото техпаспорта, CMR і номер GPS-локатора. Часто їздите? Заведіть кабінет — дані підставлятимуться самі.</p></div>
       <div class="card"><h3>Перевірка й подача</h3><p>Сервіс ловить помилки до відправки, оператор вносить заявку в PUESC і перевіряє її в RMPD406.</p></div>
-      <div class="card"><h3>Номер у Telegram</h3><p>Номер RMPD приходить у кабінет і Telegram. Кнопка «Водію» — надіслати номер водієві одним дотиком.</p></div>
+      <div class="card"><h3>Номер RMPD</h3><p>Надсилаємо номер у месенджер, який ви обрали. Перевірити його можна у <a href="/perevirka-rmpd">формі RMPD406</a>.</p></div>
     </div>
   </section>
 
@@ -179,10 +188,10 @@
     <div class="rm-steps nonum">
       <div class="card"><h3>📦 SENT — доповнення перевізника</h3><p>Везете паливо, олії, алкоголь чи інший товар під контролем SENT? Отримали від польського партнера номер SENT і ключ KD-… — впишіть їх, решту підставимо з рейсу. Номер GPS-локатора перевіряємо за офіційним форматом PUESC з контрольною цифрою.</p>
         <p class="text-sm" style="margin-top:8px">Оператор — <strong><span data-price="sent">450</span> грн</strong> · самостійно — <strong><span data-price="sent_self">100</span> грн</strong></p>
-        <a class="btn btn-ghost btn-sm rm-cta" data-cta="sent" href="/vhid?role=carrier&next=%2Fkabinet%23sent" style="margin-top:8px">Доповнити SENT</a> <a class="btn-quiet" href="/sent" style="margin-left:6px">Детальніше</a></div>
+        <a class="btn btn-ghost btn-sm rm-cta" data-cta="sent" href="/sent#forma" style="margin-top:8px">Доповнити SENT</a> <a class="btn-quiet" href="/sent" style="margin-left:6px">Детальніше</a></div>
       <div class="card"><h3>📄 CMR за хвилину</h3><p>Заповнена міжнародна накладна з даних рейсу: усі 24 графи, підписи українською, польською й англійською, 3 кольорові примірники. Друкуйте або зберігайте в PDF з телефона.</p>
         <p class="text-sm" style="margin-top:8px"><strong><span data-price="cmr">100</span> грн</strong> за документ, правки безкоштовно</p>
-        <a class="btn btn-ghost btn-sm rm-cta" data-cta="cmr" href="/vhid?role=carrier&next=%2Fkabinet%23rmpd" style="margin-top:8px">Створити CMR</a> <a class="btn-quiet" href="/cmr-nakladna" style="margin-left:6px">Детальніше</a></div>
+        <a class="btn btn-ghost btn-sm rm-cta" data-cta="cmr" href="/cmr-nakladna#forma" style="margin-top:8px">Створити CMR</a> <a class="btn-quiet" href="/cmr-nakladna" style="margin-left:6px">Детальніше</a></div>
       <div class="card"><h3>👤 Відрядження водія (Delegowanie)</h3><p>Перевізники з України мають повідомляти інспекцію праці Польщі про кожне відрядження водія — навіть на двосторонні рейси — і мати в кабіні підписаний бланк. Сформуємо офіційний бланк Potwierdzenie delegowania і всі дані для повідомлення на biznes.gov.pl. Штраф без нього — до 7 000 zł.</p>
         <p class="text-sm" style="margin-top:8px"><span data-team="deleg" hidden>Оператор — <strong><span data-price="deleg">250</span> грн</strong> · </span>самостійно — <strong><span data-price="deleg_self">100</span> грн</strong></p>
         <a class="btn btn-ghost btn-sm rm-cta" data-cta="deleg" href="/vhid?role=carrier&next=%2Fkabinet%23deleg" style="margin-top:8px">Оформити відрядження</a> <a class="btn-quiet" href="/vidryadzhennya-vodiya" style="margin-left:6px">Детальніше</a></div>
@@ -201,8 +210,8 @@
   </section>
 
   <section class="container seo">
-    <div class="cta-band"><h3>Подайте першу заявку RMPD сьогодні</h3><p>Реєстрація займає хвилину. Платите лише за зареєстровану заявку.</p>
-      <div class="row"><a class="btn btn-primary rm-cta" data-cta="band" href="/vhid?role=carrier&next=%2Fkabinet%23rmpd"><i class="ti ti-file-certificate"></i>Подати заявку</a><a class="btn btn-ghost" href="tel:+380931104662"><i class="ti ti-phone"></i>+38 093 110 46 62</a></div>
+    <div class="cta-band"><h3>Подайте першу заявку RMPD сьогодні</h3><p>Без реєстрації на сайті. Платите лише за зареєстровану заявку.</p>
+      <div class="row"><a class="btn btn-primary rm-cta" data-cta="band" href="#forma"><i class="ti ti-file-certificate"></i>Подати заявку</a><a class="btn btn-ghost" href="tel:+380931104662"><i class="ti ti-phone"></i>+38 093 110 46 62</a></div>
     </div>
     <h2 style="font-size:22px">Ще для перевізників</h2>
     <div class="rm-more">
@@ -213,7 +222,7 @@
   </section>
 </div>
 
-<div class="rm-sticky"><a class="btn rm-tg" data-tg="sticky" href="https://t.me/Dimakrykun95?text=%D0%94%D0%BE%D0%B1%D1%80%D0%B8%D0%B9%20%D0%B4%D0%B5%D0%BD%D1%8C%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%B0%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20RMPD.%20%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B0%D0%B2%D1%82%D0%BE/%D0%BF%D1%80%D0%B8%D1%87%D0%B5%D0%BF%D0%B0%3A%20%2C%20%D0%BC%D0%B0%D1%80%D1%88%D1%80%D1%83%D1%82%3A%20%2C%20%D0%B4%D0%B0%D1%82%D0%B0%20%D0%B7%D0%B0%D1%97%D0%B7%D0%B4%D1%83%3A%20" target="_blank" rel="noopener"><i class="ti ti-brand-telegram"></i>Telegram</a><a class="btn btn-primary rm-cta" data-cta="sticky" href="/vhid?role=carrier&next=%2Fkabinet%23rmpd"><i class="ti ti-file-certificate"></i>Форма</a></div>
+<div class="rm-sticky"><a class="btn rm-tg" data-tg="sticky" href="https://t.me/Dimakrykun95?text=%D0%94%D0%BE%D0%B1%D1%80%D0%B8%D0%B9%20%D0%B4%D0%B5%D0%BD%D1%8C%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%B0%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20RMPD.%20%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B0%D0%B2%D1%82%D0%BE/%D0%BF%D1%80%D0%B8%D1%87%D0%B5%D0%BF%D0%B0%3A%20%2C%20%D0%BC%D0%B0%D1%80%D1%88%D1%80%D1%83%D1%82%3A%20%2C%20%D0%B4%D0%B0%D1%82%D0%B0%20%D0%B7%D0%B0%D1%97%D0%B7%D0%B4%D1%83%3A%20" target="_blank" rel="noopener"><i class="ti ti-brand-telegram"></i>Telegram</a><a class="btn btn-primary rm-cta" data-cta="sticky" href="#forma"><i class="ti ti-file-certificate"></i>Форма</a></div>
 
 <footer class="footer">
   <div class="footer-inner">
@@ -253,6 +262,7 @@
 </footer>
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/db.js"></script>
+<script src="/assets/js/doc-lead.js"></script>
 <script>
 function toggleMenu(){ document.getElementById('menu').classList.toggle('open'); }
 document.querySelectorAll('.rm-cta').forEach(a => a.addEventListener('click', () => { try { track('rmpd_landing_cta', { place: a.dataset.cta }); } catch(e){} }));
@@ -267,7 +277,7 @@ document.querySelectorAll('.rm-tg').forEach(a => a.addEventListener('click', () 
   // Уже в кабінеті — ведемо одразу до форми
   try {
     const u = await currentUser(); if (!u) return;
-    document.querySelectorAll('.rm-cta').forEach(a => { a.href = '/kabinet#' + (a.dataset.cta === 'sent' || a.dataset.cta === 'deleg' ? a.dataset.cta : 'rmpd'); });
+    document.querySelectorAll('.rm-cta').forEach(a => { if (a.dataset.cta === 'cmr') return; a.href = '/kabinet#' + (a.dataset.cta === 'sent' || a.dataset.cta === 'deleg' ? a.dataset.cta : 'rmpd'); });
     const b = document.getElementById('loginBtn'); if (b){ b.textContent = 'Кабінет'; b.href = '/kabinet#rmpd'; }
     const m = document.getElementById('menuAuth'); if (m){ m.textContent = 'Мій кабінет'; m.href = '/kabinet#rmpd'; }
     document.querySelectorAll('[data-team="welcome_bonus"]').forEach(e => { e.hidden = true; });

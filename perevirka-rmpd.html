@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Перевірити RMPD: форма 406 на PUESC, статус заявки й GPS | МитнийБрокер</title>
+<meta name="description" content="Як перевірити заявку RMPD у формі RMPD406: підготуйте три номери, перевірте формат GPS-локатора й відкрийте форму PUESC. Що означає помилка 500 і що робити, якщо заявка неактивна.">
+<link rel="canonical" href="https://forwardcarua.com/perevirka-rmpd">
+<meta name="theme-color" content="#0F2942">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="МитнийБрокер">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:title" content="Перевірити RMPD: форма 406 на PUESC">
+<meta property="og:description" content="Як перевірити заявку RMPD у формі RMPD406: підготуйте три номери, перевірте формат GPS-локатора й відкрийте форму PUESC. Що означає помилка 500 і що робити, якщо заявка неактивна.">
+<meta property="og:url" content="https://forwardcarua.com/perevirka-rmpd">
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18171698074"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'AW-18171698074', { allow_enhanced_conversions: true });
+  gtag('config', 'G-19NJK32NMN');
+</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/assets/css/app.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Що таке RMPD406?", "acceptedAnswer": {"@type": "Answer", "text": "Це форма на польському порталі PUESC, у якій водій або перевізник перевіряє, чи заявка RMPD зареєстрована й актуальна, та бачить останню позицію GPS."}}, {"@type": "Question", "name": "Які дані потрібні для перевірки?", "acceptedAnswer": {"@type": "Answer", "text": "Номер RMPD, реєстраційний номер авто латиницею та номер GPS-локатора. Вони мають збігатися з тими, що вказані в заявці."}}, {"@type": "Question", "name": "Що означає помилка 500?", "acceptedAnswer": {"@type": "Answer", "text": "Зазвичай PUESC не може визначити координати авто: локатор не передає дані або звʼязок щойно відновився. Перевірте локатор і повторіть спробу. Якщо помилка не зникає, зверніться до оператора GPS."}}, {"@type": "Question", "name": "Скільки діє номер RMPD?", "acceptedAnswer": {"@type": "Answer", "text": "10 днів від дня надання. Після цього потрібна нова заявка."}}, {"@type": "Question", "name": "Змінилося авто, дата або пункт пропуску. Що робити?", "acceptedAnswer": {"@type": "Answer", "text": "Оновіть заявку у формі «RMPD – Aktualizacja» до вʼїзду в Польщу. Після оновлення перевірте її ще раз у RMPD406."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "МитнийБрокер", "item": "https://forwardcarua.com/"}, {"@type": "ListItem", "position": 2, "name": "Заявка RMPD", "item": "https://forwardcarua.com/rmpd"}, {"@type": "ListItem", "position": 3, "name": "Перевірка RMPD406", "item": "https://forwardcarua.com/perevirka-rmpd"}]}]}</script>
+<style>
+  .rm-hero{padding-top:3.5rem;padding-bottom:2rem}
+  .rm-hero h1{max-width:820px}
+  .rm-trust{display:flex;flex-wrap:wrap;gap:8px;margin-top:1.5rem}
+  .rm-trust span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted-strong);background:var(--surface);border:.5px solid var(--border);border-radius:999px;padding:7px 12px}
+  .rm-trust i{color:var(--green)}
+  .rm-fine{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:1.25rem 0}
+  .rm-fine .card b{display:block;font-family:var(--display);font-size:28px;color:var(--red);margin-bottom:4px}
+  .rm-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:1.25rem 0}
+  .rm-plan{position:relative}
+  .rm-plan.best{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+  .rm-plan .tag{position:absolute;top:-11px;left:16px;background:var(--green);color:#04120c;font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px}
+  .rm-plan .price{font-family:var(--display);font-size:34px;margin:.4rem 0 .2rem}
+  .rm-plan ul{list-style:none;padding:0;margin:1rem 0 1.25rem}
+  .rm-plan li{font-size:14px;color:var(--muted-strong);padding:5px 0 5px 24px;position:relative;line-height:1.5}
+  .rm-plan li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:600}
+  .rm-steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:1.25rem 0}
+  .rm-steps .card{position:relative;padding-top:2.6rem}
+  .rm-steps .card:before{counter-increment:s;content:counter(s);position:absolute;top:14px;left:18px;width:26px;height:26px;border-radius:50%;background:var(--green);color:#04120c;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .rm-steps h3{font-size:16px;margin:0 0 .35rem}
+  .rm-steps.nonum .card{padding-top:1.25rem}.rm-steps.nonum .card:before{display:none}
+  .rm-steps p{font-size:14px;color:var(--muted);line-height:1.6}
+  .rm-checks{columns:2 260px;column-gap:24px;margin:1rem 0}
+  .rm-checks div{break-inside:avoid;font-size:14px;color:var(--muted-strong);padding:6px 0 6px 26px;position:relative;line-height:1.5}
+  .rm-checks div i{position:absolute;left:0;top:7px;color:var(--green)}
+  .rm-more{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:1rem 0}
+  .rm-more a.card{display:block;color:inherit}
+  .rm-more a.card:hover{border-color:var(--green)}
+  .rm-more i{font-size:22px;color:var(--blue);display:block;margin-bottom:.5rem}
+  .rm-tg{background:#229ED9;color:#fff;border:0}
+  .rm-tg:hover{background:#1c8cc2;color:#fff}
+  .dl-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);grid-template-areas:"t f" "r f";gap:0 40px;grid-template-rows:auto 1fr}
+  .dl-text{grid-area:t}.dl-rest{grid-area:r}.dl-form{grid-area:f;scroll-margin-top:80px}
+  .dl-card .dl-2{grid-template-columns:1fr 1fr}.dl-card ::placeholder{text-transform:none}
+  .dl-card{padding:20px}.dl-h{font-size:20px;margin:0 0 .35rem}
+  @media(max-width:900px){.dl-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "f" "r";grid-template-rows:none}.dl-form{margin:1.25rem 0 .5rem}}
+  .rm-sticky{display:none}
+  @media(max-width:700px){
+    .rm-sticky{display:flex;gap:8px;position:fixed;left:12px;right:12px;bottom:12px;z-index:50}
+    .rm-sticky .btn{flex:1;justify-content:center;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+    .footer{padding-bottom:80px}
+  }
+</style>
+<style>
+  .ck-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:.5px solid var(--border)}
+  .ck-row b{font-family:'JetBrains Mono',monospace;font-size:15px;overflow-wrap:anywhere}
+  .ck-row small{display:block;color:var(--muted);font-size:12px}
+  .ck-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:1.25rem 0}
+  .ck-res h3{font-size:16px;margin:.4rem 0 .35rem}.ck-res p{font-size:14px;line-height:1.6;color:var(--muted-strong)}.ck-res i{font-size:24px}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="/">Митний<span>Брокер</span></a>
+  <div class="nav-links"><a class="nav-link" href="/rmpd">Заявка RMPD</a><a class="nav-link" href="/perevezennya">Біржа вантажів</a><a class="nav-link" href="/punkty-propusku">Брокери на кордоні</a><a class="nav-link" href="/">Митні брокери</a><a class="nav-link" href="/dlya-perevizhnykiv">Перевізникам</a></div>
+  <div class="nav-actions">
+    <a class="btn btn-ghost btn-sm" id="loginBtn" href="/vhid?next=%2Fkabinet%23rmpd">Увійти</a>
+    <a class="btn btn-primary btn-sm rm-cta" data-cta="nav" href="/rmpd#forma">Подати заявку</a>
+    <button class="nav-burger" onclick="toggleMenu()" aria-label="Меню"><i class="ti ti-menu-2"></i></button>
+  </div>
+</nav>
+<div class="mobile-menu" id="menu"><a href="/rmpd">Заявка RMPD</a><a href="/perevezennya">Біржа вантажів ВантажПоруч</a><a href="/perevirka-perevizhnyka">Перевірка перевізника за ЄДРПОУ</a><a href="/punkty-propusku">Митні брокери на кордоні</a><a href="/">Каталог митних брокерів</a><a href="/dlya-perevizhnykiv">Перевізникам</a><a href="/vhid?next=%2Fkabinet%23rmpd" id="menuAuth">Увійти в кабінет</a></div>
+
+<div class="page">
+  <section class="container rm-hero">
+    <div class="crumbs"><a href="/">МитнийБрокер</a> › <a href="/rmpd">Заявка RMPD</a> › Перевірка</div>
+    <div class="dl-grid"><div class="dl-text">
+      <h1 class="h-lg">Перевірити заявку RMPD —<br><span style="color:var(--green)">форма 406 на PUESC</span></h1>
+      <p class="lead" style="font-size:17px;color:var(--muted-strong);max-width:660px;line-height:1.7;margin-top:1rem">Форма RMPD406 показує, чи заявка чинна і чи бачить система GPS вашого авто. Введіть три номери: ми перевіримо формат, а ви скопіюєте їх у форму без помилок.</p>
+    </div>
+    <div class="dl-form" id="ck"><form class="card dl-card" novalidate>
+      <h2 class="dl-h">Підготувати дані для RMPD406</h2>
+      <div class="field"><label class="label" for="ck-num">Номер RMPD</label><input class="input" id="ck-num" autocomplete="off" maxlength="40" placeholder="RMPD…"></div>
+      <div class="field"><label class="label" for="ck-plate">Номер авто</label><input class="input" id="ck-plate" autocomplete="off" maxlength="14" placeholder="AC1234BB" style="text-transform:uppercase"></div>
+      <div class="field"><label class="label" for="ck-gps">Номер GPS-локатора</label><input class="input" id="ck-gps" autocomplete="off" maxlength="20" placeholder="Z17-AA00AA-3" style="text-transform:uppercase"><div class="hint">З договору з оператором GPS або номер із застосунку e-TOLL PL.</div></div>
+      <div class="msg" role="alert"></div>
+      <button class="btn btn-primary btn-block" type="submit" style="margin-top:12px;padding:13px"><i class="ti ti-list-check"></i>Перевірити формат</button>
+      <div id="ck-out" hidden></div>
+      <p class="hint" style="text-align:center">Безкоштовно. Введені номери нікуди не надсилаються.</p>
+    </form></div>
+    <div class="dl-rest"><p class="text-sm" style="margin-top:1rem;color:var(--muted-strong)">Усі дані вже під рукою? <a href="https://puesc.gov.pl/en/uslugi/przewoz-towarow-objety-monitorowaniem/rmpd-406?systemName=SENT&amp;formName=1000972" target="_blank" rel="noopener" class="ck-open" data-p="hero">Відкрити форму RMPD406 на puesc.gov.pl</a>. Не відкрилась — знайдіть «RMPD - 406» у <a href="https://puesc.gov.pl/uslugi" target="_blank" rel="noopener">каталозі послуг PUESC</a>.</p>
+      <p class="text-sm" style="color:var(--muted-strong)">Заявки ще немає? <a href="/rmpd#forma">Замовити RMPD без реєстрації</a></p></div></div>
+  </section>
+
+  <section class="container seo">
+    <h2>Що показує перевірка</h2>
+    <div class="ck-res">
+      <div class="card"><i class="ti ti-map-pin-check" style="color:var(--green)"></i><h3>Карта з координатами</h3><p>Заявка чинна, система отримує дані GPS. Звірте номер авто й термін дії та можна їхати.</p></div>
+      <div class="card"><i class="ti ti-gps" style="color:var(--amber)"></i><h3>Помилка 500</h3><p>Координати не визначено. Перевірте, чи ввімкнений локатор і чи є звʼязок, та повторіть за кілька хвилин. Не допомогло — телефонуйте оператору GPS.</p></div>
+      <div class="card"><i class="ti ti-alert-triangle" style="color:var(--red)"></i><h3>Заявку не знайдено або вона неактивна</h3><p>Можливі причини: помилка в одному з трьох номерів, минуло 10 днів, заявку скасовано або оновлено з іншим авто.</p></div>
+    </div>
+  </section>
+
+  <section class="container seo">
+    <h2>Коли перевіряти</h2>
+    <div class="rm-steps">
+      <div class="card"><h3>Одразу після реєстрації</h3><p>Щоб помітити помилку в номері авто чи локатора, поки її легко виправити.</p></div>
+      <div class="card"><h3>Перед кордоном</h3><p>Локатор має передавати дані ще до вʼїзду в Польщу.</p></div>
+      <div class="card"><h3>Під час руху</h3><p>Якщо звʼязок із локатором зникав або ви міняли авто чи маршрут.</p></div>
+    </div>
+    <div class="rm-fine">
+      <div class="card"><b>12 000 zł</b><p class="text-sm text-muted">перевізнику за рейс без заявки або з неправильними даними</p></div>
+      <div class="card"><b>10 000 zł</b><p class="text-sm text-muted">перевізнику, якщо геолокація не передається</p></div>
+      <div class="card"><b>1 500 zł</b><p class="text-sm text-muted">водію, який не показав номер заявки</p></div>
+    </div>
+    <p class="text-xs text-muted">Суми станом на 01.10.2026, за <a href="https://truckbusworld.com/pl/sent-i-rmpd-zgloszenia-przewozu/" target="_blank" rel="noopener nofollow">оглядом TruckBusWorld</a>. Перед рейсом перевіряйте чинні правила.</p>
+  </section>
+
+  <section class="container seo">
+    <div style="max-width:560px"><div class="dl-form" id="forma" data-lead="rmpd_fix"></div></div>
+  </section>
+
+  <section class="container seo">
+    <h2>Питання й відповіді</h2>
+    <div class="faq" onclick="this.classList.toggle('open')"><div class="faq-q">Що таке RMPD406? <i class="ti ti-chevron-down"></i></div><div class="faq-a">Це форма на польському порталі PUESC, у якій водій або перевізник перевіряє, чи заявка RMPD зареєстрована й актуальна, та бачить останню позицію GPS.</div></div>
+    <div class="faq" onclick="this.classList.toggle('open')"><div class="faq-q">Які дані потрібні для перевірки? <i class="ti ti-chevron-down"></i></div><div class="faq-a">Номер RMPD, реєстраційний номер авто латиницею та номер GPS-локатора. Вони мають збігатися з тими, що вказані в заявці.</div></div>
+    <div class="faq" onclick="this.classList.toggle('open')"><div class="faq-q">Що означає помилка 500? <i class="ti ti-chevron-down"></i></div><div class="faq-a">Зазвичай PUESC не може визначити координати авто: локатор не передає дані або звʼязок щойно відновився. Перевірте локатор і повторіть спробу. Якщо помилка не зникає, зверніться до оператора GPS.</div></div>
+    <div class="faq" onclick="this.classList.toggle('open')"><div class="faq-q">Скільки діє номер RMPD? <i class="ti ti-chevron-down"></i></div><div class="faq-a">10 днів від дня надання. Після цього потрібна нова заявка.</div></div>
+    <div class="faq" onclick="this.classList.toggle('open')"><div class="faq-q">Змінилося авто, дата або пункт пропуску. Що робити? <i class="ti ti-chevron-down"></i></div><div class="faq-a">Оновіть заявку у формі «RMPD – Aktualizacja» до вʼїзду в Польщу. Після оновлення перевірте її ще раз у RMPD406.</div></div>
+    <p class="text-xs text-muted" style="margin-top:1rem">МитнийБрокер — приватний сервіс, не повʼязаний із PUESC чи польськими державними органами. Офіційна перевірка — лише на puesc.gov.pl.</p>
+  </section>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <div class="footer-brand">Митний<span>Брокер</span></div>
+      <p class="footer-text">Документи для перевізників, біржа вантажів і каталог митних брокерів України.</p>
+    </div>
+    <div>
+      <div class="footer-col-title">Перевізникам</div>
+      <div class="footer-links">
+        <a href="/rmpd">Заявка RMPD</a>
+        <a href="/perevezennya">Біржа вантажів ВантажПоруч</a>
+        <a href="/rozshyfrovka-vin">Розшифровка VIN-коду</a>
+        <a href="/perevirka-kompanii">Перевірка компанії за ЄДРПОУ</a>
+        <a href="/perevirka-perevizhnyka">Перевірка перевізника за ЄДРПОУ</a>
+        <a href="/perevirka-avto">Перевірка авто за номером</a>
+  <a href="/app">Застосунок НомерОК</a>
+        <a href="/punkty-propusku">Брокери в пунктах пропуску</a>
+        <a href="/dlya-perevizhnykiv">Для перевізників</a>
+        <a href="/statti/">Статті</a>
+      </div>
+    </div>
+    <div>
+      <div class="footer-col-title">Документи</div>
+      <div class="footer-links">
+        <a href="/terms">Публічна оферта</a>
+        <a href="/terms#refund">Повернення коштів</a>
+        <a href="/terms#privacy">Конфіденційність</a>
+      </div>
+    </div>
+    <div>
+      <div class="footer-col-title">Контакти</div>
+      <div class="footer-links"><a href="mailto:custom@forwardcarua.com">custom@forwardcarua.com</a><a href="tel:+380931104662">+38 093 110 46 62</a><a href="tel:+380981722342">+38 098 172 23 42</a><a href="https://t.me/Dimakrykun95" target="_blank" rel="noopener">Telegram</a><span>Заявки RMPD: щодня 8:00–22:00</span></div>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2026 ТОВ «ФОРВАРД КАР ЮА» · ЄДРПОУ 45002097<br>45400, Волинська обл., м. Нововолинськ, вул. Святого Володимира, 23, офіс 1</div>
+</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/db.js"></script>
+<script src="/assets/js/doc-lead.js"></script>
+<script>
+function toggleMenu(){ document.getElementById('menu').classList.toggle('open'); }
+(() => {
+  const URL_406 = 'https://puesc.gov.pl/en/uslugi/przewoz-towarow-objety-monitorowaniem/rmpd-406?systemName=SENT&formName=1000972';
+  const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+  // формат локатора за специфікацією PUESC: [ZAUM]РР-ЛЛЦЦЛЛ-К, контрольна цифра — ваги 9,7,3,1, mod 10 (як у rmpd.js)
+  const RE = /^[ZAUM][0-9]{2}-[ABCEFGHKMNPRSTWXYZ]{2}[0-9]{2}[ABCEFGHKMNPRSTWXYZ]{2}-[0-9]$/;
+  const norm = s => { const x = DocLead.latin(s).replace(/–/g, ''); return /^[ZAUM][A-Z0-9]{9}$/.test(x) ? x.slice(0, 3) + '-' + x.slice(3, 9) + '-' + x.slice(9) : x; };
+  const okGps = g => { if (!RE.test(g)) return false; const c = g.replace(/-/g, ''), w = [9, 7, 3, 1]; let n = 0; for (let i = 0; i < 9; i++) n += (/\d/.test(c[i]) ? +c[i] : c.charCodeAt(i) - 55) * w[i % 4]; return n % 10 === +c[9]; };
+  const form = document.querySelector('#ck form'), msg = form.querySelector('.msg'), out = $('ck-out');
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const num = DocLead.latin($('ck-num').value), plate = DocLead.latin($('ck-plate').value), gps = norm($('ck-gps').value);
+    const err = t => { msg.className = 'msg show msg-err'; msg.textContent = t; out.hidden = true; };
+    if (num.length < 6 || !/\d/.test(num)) return err('Впишіть номер RMPD повністю.');
+    if (plate.length < 4 || !/\d/.test(plate)) return err('Перевірте номер авто.');
+    if (!gps) return err('Впишіть номер GPS-локатора.');
+    const zsl = RE.test(gps), good = okGps(gps);
+    msg.className = 'msg show ' + (zsl && !good ? 'msg-err' : 'msg-ok');
+    msg.textContent = good ? 'Формат локатора правильний. Скопіюйте номери у форму PUESC.' : zsl ? 'У номері локатора помилка: контрольна цифра не збігається. Звірте його з договором.' : 'Номери готові. Номер локатора не схожий на стандартний (Z17-AA00AA-3): для e-TOLL PL це нормально, в інших випадках звірте його з договором.';
+    const row = (l, v) => '<div class="ck-row"><div><small>' + l + '</small><b>' + esc(v) + '</b></div><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(v) + '">Копіювати</button></div>';
+    out.innerHTML = row('Номер RMPD', num) + row('Номер авто латиницею', plate) + row('Номер GPS-локатора', gps) +
+      '<a class="btn btn-primary btn-block ck-open" data-p="tool" target="_blank" rel="noopener" style="margin-top:14px;padding:13px" href="' + URL_406 + '"><i class="ti ti-external-link"></i>Відкрити RMPD406 на PUESC</a>';
+    out.hidden = false;
+    try{ track('rmpd406_prepare', { gps_ok: good }); }catch(x){}
+  });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]');
+    if (b){ try{ await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Скопійовано'; }catch(x){ b.textContent = 'Скопіюйте вручну'; } setTimeout(() => { b.textContent = 'Копіювати'; }, 1800); }
+    const a = e.target.closest('.ck-open'); if (a) try{ track('rmpd406_open', { place: a.dataset.p }); }catch(x){}
+  });
+  currentUser().then(u => { if (u){ const b = $('loginBtn'); b.textContent = 'Кабінет'; b.href = '/kabinet#rmpd'; const m = $('menuAuth'); m.textContent = 'Мій кабінет'; m.href = '/kabinet#rmpd'; } }).catch(() => {});
+})();
+</script>
+</body>
+</html>
