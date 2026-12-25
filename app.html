@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>НомерОК — перевірка авто за номером</title>
+<meta name="apple-itunes-app" content="app-id=6849838442">
 <meta name="description" content="НомерОК — застосунок від МитнийБрокер: перевірка авто за номером і VIN, компаній за ЄДРПОУ та перевізників. Встановіть на телефон — працює як звичайний застосунок.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://forwardcarua.com/app">
@@ -367,9 +368,10 @@ window.addEventListener('beforeinstallprompt', e => {
     '<button class="btn btn-primary btn-sm" id="apInstBtn"><i class="ti ti-download"></i>Встановити</button></div>';
   $('apInstBtn').onclick = async () => { deferred.prompt(); const r = await deferred.userChoice; try{ track('pwa_install_prompt', { outcome: r.outcome }); }catch(e){} box.style.display = 'none'; deferred = null; };
 });
-if (!standalone && ios && !(store.get('apInstallHide', 0) > Date.now())){
+const nativeApp = !!window.Capacitor || document.documentElement.classList.contains('ios-app');
+if (!standalone && ios && !nativeApp && !(store.get('apInstallHide', 0) > Date.now())){
   box.style.display = 'block';
-  box.innerHTML = '<div class="spread" style="gap:10px;align-items:flex-start"><div><b>Додайте на головний екран</b><div class="text-xs text-muted" style="line-height:1.6;margin-top:2px">Натисніть <i class="ti ti-share-2"></i> «Поділитися» внизу Safari → «На початковий екран». Застосунок відкриватиметься як звичайний.</div></div>' +
+  box.innerHTML = '<div class="spread" style="gap:10px;align-items:center"><div><b>НомерОК є в App Store</b><div class="text-xs text-muted" style="line-height:1.6;margin-top:2px">Встановіть застосунок на iPhone — безкоштовно.</div><a class="btn btn-primary btn-sm" style="margin-top:8px" href="https://apps.apple.com/ua/app/id6849838442" onclick="try{track(\'appstore_click\',{src:\'app\'})}catch(e){}"><i class="ti ti-brand-apple"></i>Завантажити в App Store</a></div>' +
     '<button class="btn btn-ghost btn-sm" id="apInstHide" aria-label="Сховати"><i class="ti ti-x"></i></button></div>';
   $('apInstHide').onclick = () => { store.set('apInstallHide', Date.now() + 14 * 864e5); box.style.display = 'none'; };
 }
