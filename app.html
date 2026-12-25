@@ -330,19 +330,21 @@ async function buyPack(n, btn){
   const label = btn.innerHTML; btn.disabled = true; btn.textContent = 'App Store…'; $('acPackMsg').className = 'msg';
   try{
     const NP = Capacitor.Plugins.NativePurchases;
-    const tx = await NP.purchaseProduct({ productIdentifier: IOS_PACKS[n], quantity: 1 });
+    const tx = await NP.purchaseProduct({ productIdentifier: IOS_PACKS[n], quantity: 1, autoAcknowledgePurchases: false });
     if (!tx || !tx.jwsRepresentation) throw new Error('no_tx');
+    try{ VehicleCheck.pendAdd(tx, null); }catch(e){}
     const s = await currentSession(); let d = null;
     for (let i = 0; i < 3 && !(d && d.credits); i++){
       try{ const r = await fetch(SUPABASE_URL + '/functions/v1/iap-verify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ jws: tx.jwsRepresentation }) }); d = await r.json().catch(() => null); }
       catch(e){ await new Promise(r => setTimeout(r, 1500)); }
     }
     if (!d || !d.credits) throw new Error('verify');
+    try{ VehicleCheck.pendDone(tx.transactionId); }catch(e){}
     try{ if (NP.finishTransaction) await NP.finishTransaction({ transactionId: tx.transactionId }); }catch(e){}
     $('acLeft').textContent = d.left; msg('acPackMsg', 'Готово: +' + d.credits + ' звітів у пакеті. Відкривайте звіти на вкладці «Авто».', true);
   }catch(e){
     const t = String(e && (e.message || e.code) || '');
-    if (!/cancel/i.test(t)) msg('acPackMsg', t === 'verify' ? 'Оплату отримано, але пакет не зарахувався. Напишіть нам у Telegram @Dimakrykun95 — зарахуємо вручну.' : 'Покупка не вдалася. Спробуйте ще раз.');
+    if (!/cancel/i.test(t)) msg('acPackMsg', t === 'verify' ? 'Оплату отримано, але пакет ще не зарахувався. Не купуйте повторно: застосунок повторить спробу сам за кілька хвилин. Якщо не вийде — напишіть у Telegram @Dimakrykun95.' : 'Покупка не вдалася. Спробуйте ще раз.');
   }
   btn.disabled = false; btn.innerHTML = label;
 }

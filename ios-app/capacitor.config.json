@@ -36,6 +36,9 @@
         "sound",
         "alert"
       ]
+    },
+    "NativePurchases": {
+      "autoFinishTransactions": false
     }
   }
 }

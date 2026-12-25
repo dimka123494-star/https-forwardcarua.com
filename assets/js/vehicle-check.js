@@ -554,6 +554,46 @@ const VehicleCheck = (() => {
       '<button class="btn btn-ghost btn-sm" style="flex:1" id="vcIosPk' + n + '" onclick="VehicleCheck.iosBuy(' + n + ')"><i class="ti ti-package"></i>Пакет ' + n + '<span data-ios-price="' + IOS_PACKS[n] + '"></span></button>').join('') + '</div>' : '';
   }
   function isIOS(){ try{ return !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios'); }catch(e){ return false; } }
+  // Оплачені, але не перевірені покупки App Store: зберігаємо JWS на телефоні й повторюємо перевірку
+  // при наступному відкритті застосунку (і для незавершених транзакцій StoreKit). Сервер не зараховує двічі.
+  const PEND = 'iapPending';
+  function pendGet(){ try{ return JSON.parse(localStorage.getItem(PEND) || '[]'); }catch(e){ return []; } }
+  function pendSet(l){ try{ localStorage.setItem(PEND, JSON.stringify(l.slice(0, 20))); }catch(e){} }
+  function pendAdd(tx, q){ if (!tx || !tx.jwsRepresentation) return; const l = pendGet().filter(x => x.tx !== String(tx.transactionId)); l.unshift({ jws: tx.jwsRepresentation, tx: String(tx.transactionId || ''), q: q || null, at: Date.now() }); pendSet(l); }
+  function iosToast(html){
+    let el = document.getElementById('iapToast');
+    if (!el){ el = document.createElement('div'); el.id = 'iapToast'; el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9999;background:#0F2942;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.25)'; document.body.appendChild(el); }
+    el.innerHTML = html + ' <a href="#" style="color:#F59E0B;margin-left:6px" onclick="this.parentNode.remove();return false">OK</a>';
+  }
+  let recovering = false;
+  async function iosRecover(){
+    if (recovering || !isIOS()) return; recovering = true;
+    try{
+      const NP = Capacitor.Plugins.NativePurchases;
+      // незавершені транзакції StoreKit (якщо оплату перервано до перевірки)
+      try{ if (NP.getUnfinishedTransactions){ const u = await NP.getUnfinishedTransactions(); (u && u.transactions || []).forEach(t => { if (t.jwsRepresentation && !pendGet().some(x => x.tx === String(t.transactionId))) pendAdd(t, null); }); } }catch(e){}
+      const list = pendGet(); if (!list.length) return;
+      const s = await currentSession().catch(() => null);
+      const h = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON }; if (s) h.Authorization = 'Bearer ' + s.access_token;
+      let left = list.slice(), done = [];
+      for (const it of list){
+        let d = null;
+        try{ const r = await fetch(SUPABASE_URL + '/functions/v1/iap-verify', { method: 'POST', headers: h, body: JSON.stringify({ jws: it.jws, q: it.q }) }); d = await r.json().catch(() => null); }catch(e){ continue; }
+        if (d && (d.token || d.credits)){
+          left = left.filter(x => x !== it);
+          try{ if (NP.finishTransaction && it.tx) await NP.finishTransaction({ transactionId: it.tx }); }catch(e){}
+          if (d.token){ try{ const l = JSON.parse(localStorage.getItem('vcOrders') || '[]'); l.unshift({ t: d.token, q: d.q || it.q, at: Date.now() }); localStorage.setItem('vcOrders', JSON.stringify(l.slice(0, 30))); }catch(e){} }
+          done.push(d);
+        } else if (d && d.error === 'login_required'){ /* пакет без входу — чекаємо входу в кабінет */ }
+        else if (Date.now() - it.at > 30 * 864e5) left = left.filter(x => x !== it);
+      }
+      pendSet(left);
+      const tok = done.find(d => d.token), cr = done.filter(d => d.credits).reduce((a, d) => a + d.credits, 0);
+      if (tok) iosToast('Оплачений звіт' + (tok.q ? ' ' + esc(tok.q) : '') + ' готовий. <a href="/zvit-avto?t=' + tok.token + '" style="color:#F59E0B;font-weight:700">Відкрити</a>');
+      else if (cr) iosToast('Оплату з App Store зараховано: +' + cr + ' звіт(ів) у кабінеті.');
+    }catch(e){} finally{ recovering = false; }
+  }
+  if (isIOS()){ setTimeout(iosRecover, 2500); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(iosRecover, 800); }); window.addEventListener('nomerok:iap-pending', iosRecover); }
   function iosBuyBox(r){
     setTimeout(iosPrice, 0);
     return '<div class="card vc-buy" id="vcBuy"><div><h3 style="margin:0 0 .35rem;font-size:18px">Повний звіт про це авто</h3>' +
@@ -587,8 +627,9 @@ const VehicleCheck = (() => {
     btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'Відкриваємо App Store…';
     try{
       const NP = Capacitor.Plugins.NativePurchases;
-      const tx = await NP.purchaseProduct({ productIdentifier: n > 1 ? IOS_PACKS[n] : IOS_PRODUCT, quantity: 1 });
+      const tx = await NP.purchaseProduct({ productIdentifier: n > 1 ? IOS_PACKS[n] : IOS_PRODUCT, quantity: 1, autoAcknowledgePurchases: false });
       if (!tx || !tx.jwsRepresentation) throw new Error('no_tx');
+      pendAdd(tx, last.q);
       btn.textContent = 'Готуємо звіт…';
       const h = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON };
       if (s) h.Authorization = 'Bearer ' + s.access_token;
@@ -600,6 +641,7 @@ const VehicleCheck = (() => {
         }catch(e){ await new Promise(r => setTimeout(r, 1500)); }
       }
       if (!d || !(d.token || d.credits)) throw new Error('verify');
+      pendSet(pendGet().filter(x => x.tx !== String(tx.transactionId)));
       if (d.credits){
         // кабінет: звіти зараховано в пакет — відкриваємо звіт з пакета, він збережеться в історії
         try{ if (NP.finishTransaction) await NP.finishTransaction({ transactionId: tx.transactionId }); }catch(e){}
@@ -617,7 +659,8 @@ const VehicleCheck = (() => {
       btn.disabled = false; btn.innerHTML = label;
       const msg = String(e && (e.message || e.code) || '');
       if (/cancel/i.test(msg)) return;
-      say(msg === 'verify' ? 'Оплату отримано, але звіт не відкрився. Напишіть нам у Telegram @Dimakrykun95 — відкриємо звіт вручну.' : 'Покупка не вдалася. Спробуйте ще раз.');
+      say(msg === 'verify' ? 'Оплату отримано, але звіт ще не відкрився. Не купуйте повторно: ми вже отримали сповіщення, застосунок повторить спробу сам за кілька хвилин. Якщо звіт не з’явиться — напишіть у Telegram @Dimakrykun95.' : 'Покупка не вдалася. Спробуйте ще раз.');
+      if (msg === 'verify') setTimeout(iosRecover, 60000);
     }
   }
   function buyBox(r){
@@ -1008,5 +1051,5 @@ const VehicleCheck = (() => {
   }
   function show(k){ const c = (window.__vcHist || [])[k]; if (c) openReport({ ...c.report, price: c.price }); }
 
-  return { addVin, iosBuy, iosWatch, isIOS, login, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
+  return { addVin, iosBuy, iosRecover, pendAdd, pendDone: tx => pendSet(pendGet().filter(x => x.tx !== String(tx))), iosWatch, isIOS, login, expertOpen, expertPay, expertBox, tierPick, EXPERT_SECTIONS, watch, linkVin, cvBox, cvClick, isUaVin, setPack, redeem, copyVin, crSet, toBuy, mount, mountBuy, loadPhotos, pdf, search, run, payCard, report, summary, reopen, mountHistory, show, loadPrice };
 })();
