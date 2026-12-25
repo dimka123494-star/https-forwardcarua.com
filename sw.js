@@ -4,10 +4,10 @@
    - /assets/: віддаємо з кешу й тихо оновлюємо у фоні (stale-while-revalidate);
    - запити до Supabase, WayForPay, CDN та інших доменів не чіпаємо: дані перевірок завжди свіжі.
    Змінили оболонку — підніміть VERSION, і старий кеш прибереться. */
-const VERSION = 'mb-app-v73';
+const VERSION = 'mb-app-v74';
 const SHELL = ['/app', '/offline.html', '/assets/css/app.css', '/assets/js/config.js', '/assets/js/db.js',
   '/assets/js/vehicle-check.js', '/assets/js/plate-scan.js', '/assets/js/car-photos.js', '/assets/js/company-check.js', '/assets/js/sanctions.js', '/assets/js/erb.js', '/assets/js/pdf-snap.js',
-  '/assets/icons/icon-192.png', '/assets/icons/icon-512.png', '/manifest.webmanifest'];
+  '/assets/icons/icon-192.png', '/assets/icons/icon-512.png', '/assets/icons/splash-plate.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

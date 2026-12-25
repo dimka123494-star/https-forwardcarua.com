@@ -55,6 +55,44 @@
 </script>
 </head>
 <body class="ap">
+<!-- НомерОК (iOS): анімація при відкритті — продовжує нативний splash (та сама табличка на темно-синьому) -->
+<div id="nkIntro" aria-hidden="true"><div class="nk-plate"><img src="/assets/icons/splash-plate.png" alt="" width="240" height="113"><i class="nk-scan"></i><b class="nk-ok"></b></div><div class="nk-txt"><div class="nk-word">Номер<span>ОК</span></div><div class="nk-sub">перевірка авто за номером і VIN</div></div></div>
+<style>
+#nkIntro{display:none}
+html.nk-intro #nkIntro{display:flex;position:fixed;inset:0;z-index:99999;background:#0F2942;flex-direction:column;align-items:center;justify-content:center;gap:0;transition:opacity .32s ease}
+html.nk-intro body{overflow:hidden}
+#nkIntro.nk-out{opacity:0}
+#nkIntro .nk-plate{position:relative;width:var(--nkw,240px);margin-top:var(--nkdy,0px);animation:nkPop .5s cubic-bezier(.2,.9,.3,1.25) .62s both}
+#nkIntro .nk-plate img{display:block;width:100%;height:auto}
+#nkIntro .nk-scan{position:absolute;top:-8%;bottom:-8%;left:0;width:3px;border-radius:2px;background:#F59E0B;box-shadow:0 0 14px 4px rgba(245,158,11,.55);opacity:0;animation:nkScan .62s ease-in-out .05s both}
+#nkIntro .nk-ok{position:absolute;inset:-6px;border-radius:calc(var(--nkw,240px)*.075);box-shadow:0 0 0 0 rgba(16,185,129,.7);animation:nkRing .8s ease-out .66s both}
+#nkIntro .nk-txt{position:absolute;left:0;right:0;top:calc(50% + var(--nkw,240px)*.234 + 26px + var(--nkdy,0px));text-align:center}
+#nkIntro .nk-word{color:#fff;font:800 30px/1 system-ui,-apple-system,"Golos Text",sans-serif;letter-spacing:-.5px;opacity:0;transform:translateY(10px);animation:nkUp .45s ease-out .82s both}
+#nkIntro .nk-word span{color:#F59E0B}
+#nkIntro .nk-sub{margin-top:8px;color:rgba(255,255,255,.65);font:500 14px/1.3 system-ui,-apple-system,sans-serif;opacity:0;transform:translateY(8px);animation:nkUp .45s ease-out .95s both}
+@keyframes nkScan{0%{left:2%;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:98%;opacity:0}}
+@keyframes nkPop{0%{transform:scale(1)}45%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes nkRing{0%{box-shadow:0 0 0 0 rgba(16,185,129,.7)}100%{box-shadow:0 0 0 22px rgba(16,185,129,0)}}
+@keyframes nkUp{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#nkIntro *{animation-duration:.01s!important;animation-delay:0s!important}}
+</style>
+<script>
+(function(){ try{
+  var C = window.Capacitor, native = !!(C && C.isNativePlatform && C.isNativePlatform());
+  var force = /[?&]intro=1/.test(location.search);           // перевірка на сайті: /app?intro=1
+  if (!native && !force) return;
+  if (!force){ try{ if (sessionStorage.getItem('nkIntro')) { hideSplash(); return; } sessionStorage.setItem('nkIntro','1'); }catch(e){} }
+  var el = document.getElementById('nkIntro'), H = Math.max(screen.height, innerHeight);
+  // розмір і положення таблички — як у нативному splash (2732×2732, табличка 712 px, aspect fill)
+  el.style.setProperty('--nkw', Math.round(H * 356 / 1366) + 'px');
+  el.style.setProperty('--nkdy', (native ? -Math.round((H - innerHeight) / 2) : 0) + 'px');
+  document.documentElement.classList.add('nk-intro');
+  function hideSplash(){ try{ var S = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SplashScreen; if (S) S.hide({ fadeOutDuration: 150 }); }catch(e){} }
+  requestAnimationFrame(hideSplash);
+  var done = false; function end(){ if (done) return; done = true; el.classList.add('nk-out'); setTimeout(function(){ document.documentElement.classList.remove('nk-intro'); el.remove(); }, 340); }
+  setTimeout(end, 1750); el.addEventListener('click', end);
+}catch(e){ document.documentElement.classList.remove('nk-intro'); } })();
+</script>
 <header class="ap-top">
   <a class="ap-brand" href="/app">Номер<span>ОК</span></a>
   <a class="btn btn-ghost btn-sm" id="apAcc" href="#" onclick="window.dispatchEvent(new CustomEvent('nomerok:account'));return false"><i class="ti ti-user"></i>Увійти</a>

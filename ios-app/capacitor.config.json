@@ -14,11 +14,14 @@
   "ios": {
     "contentInset": "never",
     "scheme": "NomerOK",
-    "limitsNavigationsToAppBoundDomains": false
+    "limitsNavigationsToAppBoundDomains": false,
+    "backgroundColor": "#0F2942"
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 800,
+      "launchShowDuration": 4000,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 200,
       "backgroundColor": "#0F2942",
       "showSpinner": false
     },
