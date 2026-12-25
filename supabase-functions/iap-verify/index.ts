@@ -61,8 +61,9 @@ async function verify(jws: string) {
   if (!ok) throw new Error("bad_sig");
   const t = JSON.parse(new TextDecoder().decode(b64d(p)));
   // продакшн-покупки — лише нашого застосунку (APPLE_APP_ID); Sandbox/TestFlight — без appAppleId
-  const appId = Number(Deno.env.get("APPLE_APP_ID") || 0);
-  if (t.environment === "Production" && appId && Number(t.appAppleId) !== appId) throw new Error("bad_app");
+  // Apple ID застосунку НомерОК — 6849838442 (App Store Connect); APPLE_APP_ID — лише як додатковий дозволений
+  const ids = [6849838442, Number(Deno.env.get("APPLE_APP_ID") || 0)].filter(Boolean);
+  if (t.environment === "Production" && !ids.includes(Number(t.appAppleId))) { console.error("bad_app", t.appAppleId); throw new Error("bad_app"); }
   return t;
 }
 
