@@ -23,12 +23,24 @@ const PdfSnap = (() => {
     f.setAttribute('aria-hidden', 'true');
     f.style.cssText = 'position:absolute;left:-10000px;top:0;width:' + W + 'px;height:2000px;border:0;visibility:hidden';
     document.body.appendChild(f);
+    // html2canvas міряє базову лінію тексту крихітним gif на самій сторінці; сайтове img{display:block} зсуває весь текст у PDF униз
+    const fix = document.createElement('style'); fix.textContent = 'img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP"]{display:inline!important}'; document.head.appendChild(fix);
     try{
       const d = f.contentDocument;
       d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}</style></head><body>' + html + '</body></html>'); d.close();
       await new Promise(r => setTimeout(r, 60));
       if (d.fonts && d.fonts.ready) await d.fonts.ready.catch(() => {});
       const el = d.body.firstElementChild;
+      // блоки data-nosplit (фото) не розрізаємо між аркушами: якщо не вміщається, переносимо на наступний
+      const pageH = (297 - 16) * W / (210 - 16);
+      const keep = [...el.querySelectorAll('[data-nosplit]')];
+      if (keep.length){
+        await Promise.all([...d.images].map(i => i.decode ? i.decode().catch(() => {}) : 0));
+        if (el.scrollHeight >= pageH * 1.15) keep.forEach(b => {
+          const top = b.getBoundingClientRect().top - el.getBoundingClientRect().top, h = b.offsetHeight, left = pageH - top % pageH;
+          if (h > left && h < pageH) b.style.paddingTop = (left + 8) + 'px';
+        });
+      }
       f.style.height = Math.max(1200, el.scrollHeight + 40) + 'px';
       const canvas = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
         windowWidth: W, windowHeight: el.scrollHeight + 40, scrollX: 0, scrollY: 0 });
@@ -42,7 +54,7 @@ const PdfSnap = (() => {
       if (ih <= ph) pdf.addImage(img, 'JPEG', M + (pw - iw) / 2, M, iw, ih);
       else for (let y = 0, i = 0; y < ih; y += ph, i++){ if (i) pdf.addPage(); pdf.addImage(img, 'JPEG', M, M - y, iw, ih); }
       return pdf;
-    } finally { f.remove(); }
+    } finally { f.remove(); fix.remove(); }
   }
   const blob = async (html, opts) => (await render(html, opts)).output('blob');
   return { load, render, blob };

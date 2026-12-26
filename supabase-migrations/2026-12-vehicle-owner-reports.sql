@@ -46,3 +46,6 @@ language sql stable security definer set search_path to 'public' as $$
 $$;
 revoke all on function public.owner_mileage_public(text[]) from public;
 grant execute on function public.owner_mileage_public(text[]) to anon, authenticated;
+
+-- Адміністратор може прибрати окреме фото із запису.
+grant update (photos) on public.vehicle_owner_reports to authenticated;

@@ -43,14 +43,50 @@ const VehicleCheck = (() => {
     const open = /present|теперішн|донині|по т\.\s*ч|наш час/i.test(t) || /[–\-]\s*$/.test(t.trim());
     return [Math.min(...ys), open ? new Date().getFullYear() : Math.max(...ys)];
   }
-  /* Пробіг зі слів власника: схвалені записи з калькулятора brokservisavto.com (RPC owner_mileage_public).
+  /* Пробіг і фото від власника: схвалені записи з калькулятора brokservisavto.com (RPC owner_mileage_public, функція owner-photos).
      Лише на сайті: в iOS-застосунку не запитуємо й не показуємо (App Store: без контенту користувачів).
      На вердикт і ознаку скручування не впливає, бо це неперевірені дані. */
   function ownerMount(r){
     if (isIOS()) return '';
     const plates = r.plates || [], id = r.by === 'plate' ? r.q : plates.length === 1 ? plates[0] : '';   // старий номер авто міг перейти на інше
     const ids = [r.vin, id].filter(Boolean);
-    return ids.length ? '<div class="vc-own" data-ids="' + esc(ids.join(',')) + '"></div>' : '';
+    return ids.length ? '<div class="vc-own" data-ids="' + esc(ids.join(',')) + '"></div><div class="vc-ownph"></div>' : '';
+  }
+  async function loadOwnerPhotos(root){
+    if (isIOS()) return;
+    const el = (root || document).querySelector('.vc-ownph:not([data-done])'), r = pdfData; if (!el || !r) return;
+    el.dataset.done = '1';
+    try{
+      const t = /^[a-f0-9]{40}$/.test(String(r.token)) ? r.token : new URLSearchParams(location.search).get('t') || undefined;
+      const h = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON };
+      if (!t){ const s = await currentSession(); if (!s) return; h.Authorization = 'Bearer ' + s.access_token; }
+      const res = await fetch(SUPABASE_URL + '/functions/v1/owner-photos', { method: 'POST', headers: h, body: JSON.stringify({ q: r.q, token: t }) });
+      if (!res.ok) return;
+      const items = (await res.json()).items || []; if (!items.length) return;
+      r.owner_photos = items;
+      el.innerHTML = '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Фото від власника</h3>' + items.map(x =>
+        '<div class="text-xs text-muted" style="margin-top:.5rem">Надіслано ' + date(x.date) + '</div><div class="cp-grid">' + x.photos.map((u, i) =>
+          '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="Фото від власника ' + (i + 1) + '" loading="lazy"></a>').join('') + '</div>').join('');
+    }catch(e){ console.error('Фото власника:', e); }
+  }
+  // фото для PDF: вписуємо в рамку 4:3 і вшиваємо в сторінку; одне невдале фото не зриває весь PDF
+  async function pdfPhotos(r){
+    const all = (r.owner_photos || []).flatMap(x => x.photos.map(u => ({ u, d: x.date }))).slice(0, 6), out = [];
+    for (const p of all){
+      try{
+        const res = await fetch(p.u); if (!res.ok) throw new Error(res.status);
+        const src = URL.createObjectURL(await res.blob()), im = new Image();
+        await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = src; });
+        const c = document.createElement('canvas'); c.width = 720; c.height = 540;
+        const g = c.getContext('2d'), k = Math.min(720 / im.naturalWidth, 540 / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+        g.fillStyle = '#f3f4f6'; g.fillRect(0, 0, 720, 540); g.drawImage(im, (720 - w) / 2, (540 - h) / 2, w, h);
+        URL.revokeObjectURL(src); out.push({ src: c.toDataURL('image/jpeg', 0.85), d: p.d });
+      }catch(e){ console.error('Фото для PDF:', e); }
+    }
+    let h = '';
+    for (let i = 0; i < out.length; i += 2) h += '<div data-nosplit>' + (i ? '' : '<div style="font-size:15px;font-weight:700;padding:16px 0 6px">Фото від власника, ' + [...new Set(out.map(x => date(x.d)))].join(', ') + '</div>') +
+      '<div style="display:flex;gap:16px;padding-bottom:12px">' + out.slice(i, i + 2).map(x => '<img src="' + x.src + '" style="width:360px;height:270px;display:block">').join('') + '</div></div>';
+    return h;
   }
   async function loadOwner(root){
     if (isIOS()) return;
@@ -74,7 +110,7 @@ const VehicleCheck = (() => {
     }catch(e){ console.error('Пробіг власника:', e); }
   }
   function loadPhotos(root){
-    loadOwner(root);
+    loadOwner(root); loadOwnerPhotos(root);
     (root || document).querySelectorAll('.vc-photo:not([data-done])').forEach(async f => {
       f.dataset.done = '1';
       const b = f.dataset.b || '', m = f.dataset.m || '', mf = f.dataset.mf || m, y = Number(f.dataset.y) || 0;
@@ -790,7 +826,7 @@ const VehicleCheck = (() => {
       (s.complaints ? '<br>Скарг власників у США: ' + s.complaints.total + (s.complaints.crash ? ', з аваріями ' + s.complaints.crash : '') : '') +
       (s.ca_total ? '<br>Відкличних кампаній у Канаді: <b>' + s.ca_total + '</b> — ' + (s.ca_recalls || []).slice(0, 8).map(x => esc(nhUa(x.component)) + ' (' + date(x.date) + ')').join('; ') : '') + '</div>';
   }
-  function pdfHtml(r, qr){
+  function pdfHtml(r, qr, photos){
     const v = r.vehicle || {}, url = verifyUrl(r);
     const row = (k, val) => val || val === 0 ? '<tr><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;color:#6b7280;width:200px">' + esc(k) + '</td><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;font-weight:600">' + esc(val) + '</td></tr>' : '';
     const w = r.wanted;
@@ -813,7 +849,7 @@ const VehicleCheck = (() => {
           row('Авто для ринку', r.vin_info.market) + row('Двигун (за VIN)', r.vin_info.engine ? r.vin_info.engine + (r.vin_info.power_hp ? ', ' + r.vin_info.power_hp + ' к.с.' : '') : '') + row('Привід', r.vin_info.drive) + row('Коробка передач', r.vin_info.transmission) : '') +
         (r.ria && r.ria.ad ? row('Пробіг в оголошенні AUTO.RIA', r.ria.ad.mileage_k != null ? r.ria.ad.mileage_k + ' тис. км' : '') + row('Ціна в оголошенні', r.ria.ad.usd ? '$' + r.ria.ad.usd : '') + row('Оголошення від', r.ria.ad.added ? date(String(r.ria.ad.added).slice(0, 10)) : '') : r.ria && r.ria.params ? row('Пробіг у попередньому оголошенні AUTO.RIA', r.ria.params.mileage) : '') + '</table>' +
       pdfMileage(r) + pdfOwner(r) + pdfSafety(r) +
-      (hist ? '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Історія реєстраційних операцій</div><table style="width:100%;border-collapse:collapse">' + hist + '</table>' : '') +
+      (hist ? '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Історія реєстраційних операцій</div><table style="width:100%;border-collapse:collapse">' + hist + '</table>' : '') + (photos || '') +
       '<div style="margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:10px;line-height:1.5">Джерело — відкриті дані Головного сервісного центру МВС (data.gov.ua): «Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку». ' +
         'Імена, адреси й контакти власників не публікуються. Оригінал звіту: ' + esc(prettyUrl(url)) + '</div></div>';
   }
@@ -826,7 +862,7 @@ const VehicleCheck = (() => {
       if (typeof PdfSnap === 'undefined') await loadScript('/assets/js/pdf-snap.js');
       if (typeof qrcode !== 'function') await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
       const q = qrcode(0, 'M'); q.addData(verifyUrl(r)); q.make();
-      const blob = await PdfSnap.blob(pdfHtml(r, q.createDataURL(6, 2)));
+      const blob = await PdfSnap.blob(pdfHtml(r, q.createDataURL(6, 2), await pdfPhotos(r)));
       await window.saveFile(blob, 'Zvit-avto-' + String(r.q).replace(/[^\p{L}\p{N}]+/gu, '') + '.pdf');
       try{ track('vehicle_pdf', {}); }catch(e){}
     }catch(e){ alert('Не вдалося сформувати PDF. Спробуйте ще раз.'); }

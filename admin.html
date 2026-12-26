@@ -377,7 +377,7 @@
           <option value="new">Нові</option><option value="approved">Схвалені</option><option value="rejected">Відхилені</option><option value="all">Усі</option>
         </select>
       </div>
-      <p class="hint" style="margin:0 0 1rem">Пробіг, пошкодження, номер двигуна й фото з калькулятора на brokservisavto.com. Схвалюйте, якщо дані правдоподібні, а на фото саме це авто, без облич і документів. Зі схвалених записів у звіті про авто на сайті видно лише пробіг із датою. У застосунку для iPhone його немає.</p>
+      <p class="hint" style="margin:0 0 1rem">Пробіг, пошкодження, номер двигуна й фото з калькулятора на brokservisavto.com. Схвалюйте, якщо дані правдоподібні, а на фото саме це авто, без облич і документів. Зі схвалених записів у повному звіті на сайті видно пробіг і фото. Пошкодження й номер двигуна бачите лише ви. У застосунку для iPhone нічого з цього немає.</p>
       <div id="orList"></div>
     </section>
     <section class="cab-pane" id="pane-cdocs">
@@ -742,8 +742,8 @@ async function renderOr(){
       '<span class="badge" style="flex:none;border:.5px solid ' + st[1] + ';color:' + st[1] + '">' + st[0] + '</span></div>' +
       line('Пробіг', '<b>' + Number(r.mileage_km).toLocaleString('uk-UA') + ' км</b> на ' + r.mileage_on.split('-').reverse().join('.')) +
       line('Стан', (r.damage || []).map(x => esc(OR_DMG[x] || x)).join(', ')) + line('Опис', esc(r.damage_note)) + line('Номер двигуна', esc(r.engine_no)) +
-      ((r.photos || []).length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px">' + r.photos.map((p, i) => orUrl[p] ?
-        '<a href="' + esc(orUrl[p]) + '" target="_blank" rel="noopener"><img src="' + esc(orUrl[p]) + '" alt="Фото ' + (i + 1) + '" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block"></a>' : '<div class="text-xs text-muted">фото недоступне</div>').join('') + '</div>' : '') +
+      ((r.photos || []).length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px">' + r.photos.map((p, i) => '<div>' + (orUrl[p] ?
+        '<a href="' + esc(orUrl[p]) + '" target="_blank" rel="noopener"><img src="' + esc(orUrl[p]) + '" alt="Фото ' + (i + 1) + '" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block"></a>' : '<div class="text-xs text-muted">фото недоступне</div>') + '<button class="btn btn-ghost btn-sm" style="width:100%;margin-top:4px" aria-label="Прибрати фото ' + (i + 1) + '" onclick="delOrPh(\'' + r.id + '\',' + i + ')">Прибрати</button></div>').join('') + '</div>' : '') +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">' + b('approved', 'btn-primary', 'Схвалити') + b('rejected', 'btn-ghost', 'Відхилити') +
       '<button class="btn btn-ghost btn-sm" style="margin-left:auto;color:var(--red)" onclick="delOr(\'' + r.id + '\')">Видалити</button></div></div>';
   }).join('') : '<div class="empty"><strong>Записів немає</strong>' + (f === 'new' ? 'Нові дані з калькулятора зʼявляться тут.' : 'Виберіть інший статус.') + '</div>';
@@ -759,6 +759,18 @@ function setOr(id, status){
     const { data, error } = await sb.from('vehicle_owner_reports').update({ status, moderated_at: new Date().toISOString(), moderated_by: s && s.user ? s.user.id : null }).eq('id', id).select('id');
     if (error) throw error; if (!data.length) throw new Error('запис не знайдено');
     orAdm.find(r => r.id === id).status = status; showToast(status === 'approved' ? 'Схвалено' : 'Відхилено');
+  });
+}
+function delOrPh(id, i){
+  const r = orAdm.find(x => x.id === id), p = r && r.photos[i]; if (!p) return;
+  if (!confirm('Прибрати фото ' + (i + 1) + ' із запису ' + (r.plate || r.vin) + ' назавжди?')) return;
+  return orBusy(id, async sb => {
+    const photos = r.photos.filter(x => x !== p);
+    const { data, error } = await sb.from('vehicle_owner_reports').update({ photos }).eq('id', id).select('id');
+    if (error) throw error; if (!data.length) throw new Error('запис не знайдено');
+    r.photos = photos;
+    const del = await sb.storage.from('owner-reports').remove([p]); if (del.error) throw del.error;
+    showToast('Фото прибрано');
   });
 }
 function delOr(id){
