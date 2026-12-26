@@ -12,6 +12,7 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const LAT = "ABCEHIKMOPTXY", CYR = "АВСЕНІКМОРТХУ";
 const toCyr = (s: string) => [...s].map((c) => { const i = LAT.indexOf(c); return i < 0 ? c : CYR[i]; }).join("");
 const DAMAGE = ["none", "body", "accident", "engine", "gearbox", "suspension", "airbags", "flood"];
+const DMG: Record<string, string> = { none: "без пошкоджень", body: "кузов, фарба", accident: "було ДТП", airbags: "подушки безпеки", engine: "двигун", gearbox: "коробка передач", suspension: "ходова", flood: "затоплення" };
 const MAX_FILE = 4 * 1024 * 1024, MAX_BODY = 20 * 1024 * 1024, MAX_PHOTOS = 6;
 
 async function sha(s: string) {
@@ -74,6 +75,16 @@ Deno.serve(async (req) => {
       photos: saved, consent_version: consent, ip_hash: ipHash,
     });
     if (error) throw error;
+    const note = String(d.note ?? "").trim();
+    // @ts-ignore EdgeRuntime є в середовищі Supabase: надсилаємо у фоні, людина на сповіщення не чекає
+    EdgeRuntime.waitUntil(notify(db, [
+      "🚗 <b>Нові дані від власника</b>",
+      [`<b>${esc(vin ?? plate!)}</b>`, esc(String(d.title ?? "").slice(0, 120)), Number.isInteger(year) && year > 0 ? String(year) : ""].filter(Boolean).join(", "),
+      `Пробіг: <b>${km.toLocaleString("uk-UA")} км</b>`,
+      damage.length ? "Стан: " + damage.map((x) => DMG[x]).join(", ") : "",
+      note ? "Опис: " + esc(note.slice(0, 300)) : "",
+      `Фото: ${saved.length || "немає"}`,
+    ].filter(Boolean).join("\n")));
     return json({ ok: true, no: id.slice(0, 8).toUpperCase() });
   } catch (e) {
     console.error(e);
@@ -84,4 +95,19 @@ Deno.serve(async (req) => {
 
 // номер двигуна латиницею: люди часто набирають його з української розкладки
 function toLat(s: string) { return [...s].map((c) => { const i = CYR.indexOf(c); return i < 0 ? c : LAT[i]; }).join(""); }
+function esc(s: string) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 
+// сповіщення адміністраторам, які підключили Telegram-бота; збій сповіщення не зачіпає збережений запис
+// deno-lint-ignore no-explicit-any
+async function notify(db: any, text: string) {
+  try {
+    const token = (Deno.env.get("TG_BOT_TOKEN") ?? "").trim(); if (!token) { console.error("owner-report: немає TG_BOT_TOKEN"); return; }
+    const { data: adm } = await db.from("admins").select("user_id");
+    const { data: subs } = await db.from("tg_subs").select("chat_id").in("user_id", (adm ?? []).map((a: { user_id: string }) => a.user_id));
+    for (const s of subs ?? []) {
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: s.chat_id, parse_mode: "HTML", text, reply_markup: { inline_keyboard: [[{ text: "Переглянути в адмінці", url: "https://forwardcarua.com/admin#owner" }]] } }) });
+      if (r.ok) console.log("owner-report: сповіщення надіслано"); else console.error("owner-report tg:", r.status, await r.text());
+    }
+  } catch (e) { console.error("owner-report tg:", String(e)); }
+}
