@@ -99,6 +99,7 @@
   <button class="adm-link" data-p="billing" onclick="pane('billing',this)"><i class="ti ti-credit-card"></i>Платежі</button>
   <button class="adm-link" data-p="checks" onclick="pane('checks',this)"><i class="ti ti-shield-search"></i>Перевірки компаній і авто</button>
   <button class="adm-link" data-p="vexpert" onclick="pane('vexpert',this)"><i class="ti ti-file-search"></i>Детальні перевірки авто <span class="cab-badge" id="vxBadge" style="display:none">0</span></button>
+  <button class="adm-link" data-p="owner" onclick="pane('owner',this)"><i class="ti ti-car"></i>Дані від власників <span class="cab-badge" id="orBadge" style="display:none">0</span></button>
   <button class="adm-link" data-p="cdocs" onclick="pane('cdocs',this)"><i class="ti ti-gavel"></i>Документи до суду <span class="cab-badge" id="cdBadge" style="display:none">0</span></button>
 </aside>
 <div class="adm-shade" onclick="document.body.classList.remove('adm-open')"></div>
@@ -369,6 +370,16 @@
       <div id="vxStats" style="margin-bottom:1.25rem"></div>
       <div id="vxList"></div>
     </section>
+    <section class="cab-pane" id="pane-owner">
+      <div class="spread" style="margin-bottom:1rem;gap:8px;flex-wrap:wrap">
+        <h1 class="h-md">Дані від власників <span class="text-sm text-muted" id="orTotal"></span></h1>
+        <select class="input" style="width:170px" id="orF" aria-label="Статус" onchange="renderOr()">
+          <option value="new">Нові</option><option value="approved">Схвалені</option><option value="rejected">Відхилені</option><option value="all">Усі</option>
+        </select>
+      </div>
+      <p class="hint" style="margin:0 0 1rem">Пробіг, пошкодження, номер двигуна й фото з калькулятора на brokservisavto.com. Схвалюйте, якщо дані правдоподібні, а на фото саме це авто, без облич і документів. Схвалені записи поки ніде не показуються.</p>
+      <div id="orList"></div>
+    </section>
     <section class="cab-pane" id="pane-cdocs">
       <div class="spread" style="margin-bottom:1rem">
         <h1 class="h-md">Документи до суду <span class="text-sm text-muted" id="cdTotal"></span></h1>
@@ -617,6 +628,7 @@ async function loadAll(){
   rmLoadPrices();
   loadChecks().catch(e => console.error(e));
   loadVx().catch(e => console.error(e));
+  loadOr().catch(e => { console.error(e); document.getElementById('orList').innerHTML = '<div class="empty"><strong>Не вдалося завантажити дані</strong>Оновіть сторінку.</div>'; });
   loadCd().catch(e => console.error(e));
   loadMkt().catch(e => console.error(e));
   try { sentAdm = await adminSent(); renderSentAdm(); } catch(e){ console.error(e); }
@@ -695,6 +707,71 @@ async function loadMkt(){
 }
 
 /* ---------- Детальні перевірки авто (500 грн) ---------- */
+/* ---------- Дані про авто від власників (калькулятор brokservisavto.com) ---------- */
+let orAdm = [], orUrl = {};
+const OR_ST = { new: ['Новий', 'var(--amber)'], approved: ['Схвалено', 'var(--green)'], rejected: ['Відхилено', 'var(--red)'] };
+const OR_DMG = { none: 'без пошкоджень', body: 'кузов, фарба', accident: 'було ДТП', airbags: 'подушки безпеки', engine: 'двигун', gearbox: 'коробка передач', suspension: 'ходова', flood: 'затоплення' };
+async function loadOr(){
+  const sb = await sbReady();
+  const { data, error } = await sb.from('vehicle_owner_reports').select('id, created_at, plate, vin, title, year, mileage_km, mileage_on, damage, damage_note, engine_no, photos, status').order('created_at', { ascending: false }).limit(500);
+  if (error) throw error;
+  orAdm = data || [];
+  await renderOr();
+}
+async function renderOr(){
+  const f = document.getElementById('orF').value, list = orAdm.filter(r => f === 'all' || r.status === f);
+  const n = orAdm.filter(r => r.status === 'new').length, bd = document.getElementById('orBadge');
+  bd.textContent = n; bd.style.display = n ? '' : 'none';
+  document.getElementById('orTotal').textContent = '· ' + orAdm.length;
+  // фото в закритому сховищі: беремо тимчасові посилання лише для показаних записів
+  const need = list.flatMap(r => r.photos || []).filter(p => !orUrl[p]);
+  if (need.length){
+    const sb = await sbReady();
+    for (let i = 0; i < need.length; i += 100){
+      const { data } = await sb.storage.from('owner-reports').createSignedUrls(need.slice(i, i + 100), 14400);
+      (data || []).forEach(x => { if (x.signedUrl) orUrl[x.path] = x.signedUrl; });
+    }
+    if (document.getElementById('orF').value !== f) return;   // поки чекали, вибрали інший фільтр
+  }
+  document.getElementById('orList').innerHTML = list.length ? list.map(r => {
+    const st = OR_ST[r.status], q = r.plate || r.vin, b = (to, cls, label) => r.status === to ? '' : '<button class="btn ' + cls + ' btn-sm" onclick="setOr(\'' + r.id + '\',\'' + to + '\')">' + label + '</button>';
+    const line = (k, v) => v ? '<div class="text-sm" style="margin-top:4px;overflow-wrap:anywhere"><span class="text-muted">' + k + ':</span> ' + v + '</div>' : '';
+    return '<div class="card" style="margin-bottom:10px" id="or-' + r.id + '"><div class="spread" style="gap:8px;align-items:flex-start"><div style="min-width:0">' +
+      '<a href="/perevirka-avto?q=' + encodeURIComponent(q) + '" target="_blank"><b>' + esc(q) + '</b></a> ' + esc([r.title, r.year].filter(Boolean).join(', ')) +
+      '<div class="text-xs text-muted">№ ' + r.id.slice(0, 8).toUpperCase() + ' · ' + new Date(r.created_at).toLocaleString('uk-UA') + '</div></div>' +
+      '<span class="badge" style="flex:none;border:.5px solid ' + st[1] + ';color:' + st[1] + '">' + st[0] + '</span></div>' +
+      line('Пробіг', '<b>' + Number(r.mileage_km).toLocaleString('uk-UA') + ' км</b> на ' + r.mileage_on.split('-').reverse().join('.')) +
+      line('Стан', (r.damage || []).map(x => esc(OR_DMG[x] || x)).join(', ')) + line('Опис', esc(r.damage_note)) + line('Номер двигуна', esc(r.engine_no)) +
+      ((r.photos || []).length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px">' + r.photos.map((p, i) => orUrl[p] ?
+        '<a href="' + esc(orUrl[p]) + '" target="_blank" rel="noopener"><img src="' + esc(orUrl[p]) + '" alt="Фото ' + (i + 1) + '" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block"></a>' : '<div class="text-xs text-muted">фото недоступне</div>').join('') + '</div>' : '') +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">' + b('approved', 'btn-primary', 'Схвалити') + b('rejected', 'btn-ghost', 'Відхилити') +
+      '<button class="btn btn-ghost btn-sm" style="margin-left:auto;color:var(--red)" onclick="delOr(\'' + r.id + '\')">Видалити</button></div></div>';
+  }).join('') : '<div class="empty"><strong>Записів немає</strong>' + (f === 'new' ? 'Нові дані з калькулятора зʼявляться тут.' : 'Виберіть інший статус.') + '</div>';
+}
+async function orBusy(id, fn){
+  const el = document.getElementById('or-' + id); if (el) el.querySelectorAll('button').forEach(x => { x.disabled = true; });
+  try{ await fn(await sbReady()); await renderOr(); }
+  catch(e){ console.error(e); if (el) el.querySelectorAll('button').forEach(x => { x.disabled = false; }); showToast('Не вдалося: ' + e.message, 'error'); }
+}
+function setOr(id, status){
+  return orBusy(id, async sb => {
+    const s = await currentSession();
+    const { data, error } = await sb.from('vehicle_owner_reports').update({ status, moderated_at: new Date().toISOString(), moderated_by: s && s.user ? s.user.id : null }).eq('id', id).select('id');
+    if (error) throw error; if (!data.length) throw new Error('запис не знайдено');
+    orAdm.find(r => r.id === id).status = status; showToast(status === 'approved' ? 'Схвалено' : 'Відхилено');
+  });
+}
+function delOr(id){
+  const r = orAdm.find(x => x.id === id); if (!r) return;
+  if (!confirm('Видалити запис ' + (r.plate || r.vin) + ' разом із фото назавжди? Це не можна скасувати.')) return;
+  return orBusy(id, async sb => {
+    if ((r.photos || []).length){ const { error } = await sb.storage.from('owner-reports').remove(r.photos); if (error) throw error; }
+    const { data, error } = await sb.from('vehicle_owner_reports').delete().eq('id', id).select('id');
+    if (error) throw error; if (!data.length) throw new Error('запис не знайдено');
+    orAdm = orAdm.filter(x => x.id !== id); showToast('Видалено');
+  });
+}
+
 let vxAdm = [];
 const VX_ST = { pending: ['Не оплачено', 'var(--text-3)'], paid: ['Нова', 'var(--green)'], in_progress: ['В роботі', 'var(--amber)'], done: ['Готово', 'var(--blue)'], cancelled: ['Скасовано', 'var(--red)'] };
 const VX_SECS = [['restrictions', 'Обмеження'], ['drorm', 'ДРОРМ'], ['fines', 'Штрафи'], ['enforcement', 'Виконавчі провадження'], ['encumbrances', 'Обтяження'], ['conclusion', 'Висновок']];
