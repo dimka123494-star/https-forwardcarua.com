@@ -38,7 +38,7 @@ const PdfSnap = (() => {
         await Promise.all([...d.images].map(i => i.decode ? i.decode().catch(() => {}) : 0));
         if (el.scrollHeight >= pageH * 1.15) keep.forEach(b => {
           const top = b.getBoundingClientRect().top - el.getBoundingClientRect().top, h = b.offsetHeight, left = pageH - top % pageH;
-          if (h > left && h < pageH) b.style.paddingTop = (left + 8) + 'px';
+          if (h > left && h < pageH) b.style.paddingTop = (left + 36) + 'px';   // 36 — нижнє поле аркуша, де ще видно початок наступного
         });
       }
       f.style.height = Math.max(1200, el.scrollHeight + 40) + 'px';
