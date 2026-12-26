@@ -43,7 +43,38 @@ const VehicleCheck = (() => {
     const open = /present|теперішн|донині|по т\.\s*ч|наш час/i.test(t) || /[–\-]\s*$/.test(t.trim());
     return [Math.min(...ys), open ? new Date().getFullYear() : Math.max(...ys)];
   }
+  /* Пробіг зі слів власника: схвалені записи з калькулятора brokservisavto.com (RPC owner_mileage_public).
+     Лише на сайті: в iOS-застосунку не запитуємо й не показуємо (App Store: без контенту користувачів).
+     На вердикт і ознаку скручування не впливає, бо це неперевірені дані. */
+  function ownerMount(r){
+    if (isIOS()) return '';
+    const plates = r.plates || [], id = r.by === 'plate' ? r.q : plates.length === 1 ? plates[0] : '';   // старий номер авто міг перейти на інше
+    const ids = [r.vin, id].filter(Boolean);
+    return ids.length ? '<div class="vc-own" data-ids="' + esc(ids.join(',')) + '"></div>' : '';
+  }
+  async function loadOwner(root){
+    if (isIOS()) return;
+    const el = (root || document).querySelector('.vc-own:not([data-done])'), r = pdfData; if (!el || !r) return;
+    el.dataset.done = '1';
+    try{
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/owner_mileage_public', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON }, body: JSON.stringify({ p_ids: el.dataset.ids.split(',') }) });
+      if (!res.ok) return;
+      const y = Number(r.vehicle && r.vehicle.year) || 0, ads = (r.mileage && r.mileage.points) || [];
+      const list = (await res.json()).filter(x => !y || !x.year || x.year === y);   // інший рік — номер належав іншому авто
+      if (!list.length) return;
+      r.owner_mileage = list.map(x => {
+        const more = ads.filter(p => p.date <= x.mileage_on && p.km * 1000 > x.mileage_km + 3000).sort((a, b) => b.km - a.km)[0];
+        return { date: x.mileage_on, km: x.mileage_km, more: more ? 'менше, ніж в оголошенні від ' + date(more.date) + ': ' + more.km + ' тис. км' : '' };
+      });
+      el.innerHTML = '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Пробіг зі слів власника</h3><div class="vc-hist">' + r.owner_mileage.map(x =>
+        '<div class="vc-ev"><div class="vc-dt">' + date(x.date) + '</div><div><b>' + Number(x.km).toLocaleString('uk-UA') + ' км</b>' +
+        (x.more ? '<div class="text-xs" style="color:#b91c1c">' + esc(x.more) + '</div>' : '') + '</div></div>').join('') + '</div>' +
+        '<p class="text-xs text-muted" style="margin:.4rem 0 0">Дані надіслав власник або людина з його дозволом. Показання одометра ми не перевіряли.</p>';
+    }catch(e){ console.error('Пробіг власника:', e); }
+  }
   function loadPhotos(root){
+    loadOwner(root);
     (root || document).querySelectorAll('.vc-photo:not([data-done])').forEach(async f => {
       f.dataset.done = '1';
       const b = f.dataset.b || '', m = f.dataset.m || '', mf = f.dataset.mf || m, y = Number(f.dataset.y) || 0;
@@ -745,6 +776,11 @@ const VehicleCheck = (() => {
       m.points.map(p => '<tr><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;width:110px">' + date(p.date) + '</td><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;font-weight:600">' + p.km + ' тис. км</td><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;color:#6b7280">' + esc(p.src) + (p.usd ? ' · $' + p.usd : '') + '</td></tr>').join('') + '</table>' +
       (m.rollback ? '<div style="color:#991b1b;font-weight:600;margin-top:4px">Ознака скручування: ' + m.rollback.from + ' → ' + m.rollback.to + ' тис. км</div>' : '');
   }
+  function pdfOwner(r){
+    if (!(r.owner_mileage || []).length) return '';
+    return '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Пробіг зі слів власника (не перевірено)</div><table style="width:100%;border-collapse:collapse">' +
+      r.owner_mileage.map(x => '<tr><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;width:110px">' + date(x.date) + '</td><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;font-weight:600">' + Number(x.km).toLocaleString('uk-UA') + ' км</td><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;color:#991b1b">' + esc(x.more) + '</td></tr>').join('') + '</table>';
+  }
   function pdfSafety(r){
     const s = r.safety; if (!s || s.none) return '';
     const star = n => n ? n + '/5' : '—';
@@ -776,7 +812,7 @@ const VehicleCheck = (() => {
         (r.vin_info ? row('Країна виробництва', [r.vin_info.country, r.vin_info.plant_city].filter(Boolean).join(', ')) + row('Виробник', r.vin_info.maker) + row('Модельний рік', r.vin_info.model_year) +
           row('Авто для ринку', r.vin_info.market) + row('Двигун (за VIN)', r.vin_info.engine ? r.vin_info.engine + (r.vin_info.power_hp ? ', ' + r.vin_info.power_hp + ' к.с.' : '') : '') + row('Привід', r.vin_info.drive) + row('Коробка передач', r.vin_info.transmission) : '') +
         (r.ria && r.ria.ad ? row('Пробіг в оголошенні AUTO.RIA', r.ria.ad.mileage_k != null ? r.ria.ad.mileage_k + ' тис. км' : '') + row('Ціна в оголошенні', r.ria.ad.usd ? '$' + r.ria.ad.usd : '') + row('Оголошення від', r.ria.ad.added ? date(String(r.ria.ad.added).slice(0, 10)) : '') : r.ria && r.ria.params ? row('Пробіг у попередньому оголошенні AUTO.RIA', r.ria.params.mileage) : '') + '</table>' +
-      pdfMileage(r) + pdfSafety(r) +
+      pdfMileage(r) + pdfOwner(r) + pdfSafety(r) +
       (hist ? '<div style="font-size:15px;font-weight:700;margin:16px 0 6px">Історія реєстраційних операцій</div><table style="width:100%;border-collapse:collapse">' + hist + '</table>' : '') +
       '<div style="margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:10px;line-height:1.5">Джерело — відкриті дані Головного сервісного центру МВС (data.gov.ua): «Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку». ' +
         'Імена, адреси й контакти власників не публікуються. Оригінал звіту: ' + esc(prettyUrl(url)) + '</div></div>';
@@ -911,7 +947,7 @@ const VehicleCheck = (() => {
       '<div class="text-sm" style="line-height:1.8">' + (r.vin ? 'VIN: <b>' + esc(r.vin) + '</b>' + (r.vin_source ? ' <span class="text-xs text-muted">(' + VIN_SRC(r.vin_source) + ')</span>' : '') + '<br>' : '') +
         ((r.plates || []).length ? 'Номерні знаки: <b>' + r.plates.map(esc).join(', ') + '</b><br>' : '') +
         (r.history_partial ? 'Перший запис з цим номером: ' : 'В Україні з ') + date(r.first_date) + ' · змін власника: <b>' + r.owner_changes + '</b>' + (r.imported ? ' · ввезено ' + date(r.imported) : r.new_in_ua ? ' · новим ' + date(r.new_in_ua) : r.dealer ? ' · з автосалону ' + date(r.dealer) : '') + '</div>' + specs(v, r) + ((r.by === 'plate' ? r.q : (r.plates || [])[0]) ? '<div class="cp-mount" data-compact="1" data-plate="' + esc(r.by === 'plate' ? r.q : r.plates[0]) + '"></div>' : '') +
-      (r.euro ? '<div class="vc-tiles" style="margin-top:.75rem">' + tile('Екологічний стандарт', r.euro + (r.euro_note ? ' (' + r.euro_note + ')' : ''), 'leaf') + '</div>' : '') + addVinBox(r) + vinBlock(r, true) + riaBlock(r) + condNotes(r) + mileageBlock(r) + safetyBlock(r) + '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Історія реєстраційних операцій (' + (r.history || []).length + ')</h3><div class="vc-hist">' + hist + '</div>' + prev +
+      (r.euro ? '<div class="vc-tiles" style="margin-top:.75rem">' + tile('Екологічний стандарт', r.euro + (r.euro_note ? ' (' + r.euro_note + ')' : ''), 'leaf') + '</div>' : '') + addVinBox(r) + vinBlock(r, true) + riaBlock(r) + condNotes(r) + mileageBlock(r) + ownerMount(r) + safetyBlock(r) + '<h3 style="font-size:16px;margin:1.25rem 0 .5rem">Історія реєстраційних операцій (' + (r.history || []).length + ')</h3><div class="vc-hist">' + hist + '</div>' + prev +
       '<p class="text-xs text-muted" style="margin:1.25rem 0 0">Перевірено ' + date(r.checked_at) + '. Джерело — відкриті дані Головного сервісного центру МВС («Відомості про транспортні засоби та їх власників», «Транспортні засоби в розшуку») ' +
         (r.data_until ? 'за 2013–' + esc(r.data_until) + ' рр. ' : '') + 'Імена, адреси й контакти власників у відкритих даних не публікуються. ' +
         (r.token ? (Number(r.price) > 0 ? 'Оплачено карткою ' + r.price + ' грн. ' : 'Звіт з пакета. ') + 'Збережіть посилання на цю сторінку.' : r.price > 0 ? 'Списано ' + r.price + ' грн з балансу.' : r.price === 0 ? 'Звіт з пакета або повторний перегляд — без доплати.' : '') + '</p>' +

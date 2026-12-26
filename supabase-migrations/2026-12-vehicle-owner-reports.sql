@@ -35,3 +35,14 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('owner-reports', 'owner-reports', false, 4194304, array['image/jpeg']) on conflict (id) do nothing;
 create policy "owner reports admin read" on storage.objects for select to authenticated using (bucket_id = 'owner-reports' and is_admin());
 create policy "owner reports admin delete" on storage.objects for delete to authenticated using (bucket_id = 'owner-reports' and is_admin());
+
+-- Лише схвалений пробіг (дата, км, рік авто) за точним номером або VIN. Фото, пошкодження й номер двигуна не віддаємо.
+create or replace function public.owner_mileage_public(p_ids text[])
+returns table(mileage_on date, mileage_km int, year int)
+language sql stable security definer set search_path to 'public' as $$
+  select r.mileage_on, r.mileage_km, r.year from vehicle_owner_reports r
+  where cardinality(p_ids) between 1 and 3 and r.status = 'approved' and (r.plate = any(p_ids) or r.vin = any(p_ids))
+  order by r.mileage_on, r.created_at limit 20
+$$;
+revoke all on function public.owner_mileage_public(text[]) from public;
+grant execute on function public.owner_mileage_public(text[]) to anon, authenticated;
