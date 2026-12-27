@@ -60,10 +60,9 @@ async function verify(jws: string) {
   const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b64d(s), new TextEncoder().encode(`${h}.${p}`));
   if (!ok) throw new Error("bad_sig");
   const t = JSON.parse(new TextDecoder().decode(b64d(p)));
-  // продакшн-покупки — лише нашого застосунку (APPLE_APP_ID); Sandbox/TestFlight — без appAppleId
-  // Apple ID застосунку НомерОК — 6849838442 (App Store Connect); APPLE_APP_ID — лише як додатковий дозволений
-  const ids = [6849838442, Number(Deno.env.get("APPLE_APP_ID") || 0)].filter(Boolean);
-  if (t.environment === "Production" && !ids.includes(Number(t.appAppleId))) { console.error("bad_app", t.appAppleId); throw new Error("bad_app"); }
+  // Транзакції StoreKit 2 НЕ містять appAppleId (його немає в JWS), тож перевірку за ним прибрано —
+  // через неї падали всі справжні покупки (bad_app). Належність нашому застосунку гарантують
+  // підпис Apple (ланцюжок до Apple Root CA G3) + bundleId, який перевіряється нижче.
   return t;
 }
 
