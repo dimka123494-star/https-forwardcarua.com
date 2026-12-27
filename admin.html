@@ -1532,7 +1532,7 @@ function perFrom(p){
 function setPer(id, p){ perState[id] = p; try { localStorage.setItem('per_' + id, p); } catch (e) {} renderPer(id); }
 function setPerYear(id, y){ perData[id].year = +y; renderPer(id); }
 // Покупки App Store зберігаються в доларах (ціна Apple). У виручку рахуємо приблизно в гривнях — до комісії Apple 15–30%.
-const USD_UAH = 42;
+const USD_UAH = 45;
 // opts: { noun: 'Перевірок', card: true }
 function renderPer(id, items, opts){
   if (items) perData[id] = Object.assign(perData[id] || {}, { items, opts: opts || {} });
