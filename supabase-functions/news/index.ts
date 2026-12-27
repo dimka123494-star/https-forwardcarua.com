@@ -79,7 +79,7 @@ ${li("🔔 «Стежити за авто» — сповіщення, коли �
 <p style="margin:0 0 10px">${btn(ios, " Завантажити в App Store")}</p>
 <p style="margin:0 0 24px;font-size:13px;color:#555">Маєте Android? Відкрийте <a href="${web}" style="color:#0F2942">вебзастосунок НомерОК</a> і додайте його на головний екран.</p>
 <div style="margin:0 0 22px;padding:14px 16px;background:#f3f4f6;border-radius:10px">
-<p style="margin:0 0 10px">Хочете отримувати знижки на перевірки й новини сервісу? Без вашої згоди більше рекламних листів не надсилатимемо.</p>
+<p style="margin:0 0 10px">Хочете отримувати знижки на перевірки й новини сервісу?</p>
 ${btn(sub, "Так, хочу отримувати новини", "#111")}</div>
 <p style="margin:0;color:#888;font-size:12px">Ви отримали цей лист, бо купували звіт на forwardcarua.com. <a href="${unsub}" style="color:#888">Відписатися</a> — один клік.<br>ТОВ «ФОРВАРД КАР ЮА» · НомерОК · forwardcarua.com</p></div>`;
     const text = `Новини НомерОК · рекламний лист\n\nДобрий день!\n\nВи перевіряли авто на НомерОК (forwardcarua.com). НомерОК вийшов в App Store — тепер перевірка авто завжди під рукою.\n\n` +
