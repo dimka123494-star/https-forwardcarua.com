@@ -1531,6 +1531,8 @@ function perFrom(p){
 }
 function setPer(id, p){ perState[id] = p; try { localStorage.setItem('per_' + id, p); } catch (e) {} renderPer(id); }
 function setPerYear(id, y){ perData[id].year = +y; renderPer(id); }
+// Покупки App Store зберігаються в доларах (ціна Apple). У виручку рахуємо приблизно в гривнях — до комісії Apple 15–30%.
+const USD_UAH = 42;
 // opts: { noun: 'Перевірок', card: true }
 function renderPer(id, items, opts){
   if (items) perData[id] = Object.assign(perData[id] || {}, { items, opts: opts || {} });
@@ -1548,7 +1550,7 @@ function renderPer(id, items, opts){
   el.innerHTML =
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.75rem">' + PER.map(x => '<button class="btn ' + (x[0] === p ? 'btn-primary' : 'btn-ghost') + ' btn-sm" onclick="setPer(\'' + id + '\',\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>' +
     '<div class="stat-grid">' + tile(uah(m.reduce((a, r) => a + r.amt, 0)), 'Виручка ' + per[2], 'var(--green)') + tile(m.length, (o.noun || 'Оплат') + ' ' + per[2], 'var(--blue)') +
-      (o.card ? tile(m.filter(r => r.card).length, 'З них карткою (без кабінету)', 'var(--amber)') : '') + '</div>' +
+      (o.card ? tile(m.filter(r => r.card).length, 'З них карткою на сайті (без кабінету)', 'var(--amber)') : '') + '</div>' +
     '<details style="margin-top:.75rem"' + (D.open ? ' open' : '') + ' ontoggle="perData[\'' + id + '\'].open=this.open"><summary class="text-sm" style="cursor:pointer;font-weight:600">Розбивка за місяцями</summary>' +
       '<div style="margin:.6rem 0"><select class="input" style="width:120px;padding:4px 8px" onchange="setPerYear(\'' + id + '\',this.value)">' + years.map(v => '<option' + (v === y ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
       '<div class="table-wrap"><table><thead><tr><th>Місяць</th><th style="text-align:right">' + (o.noun || 'Оплат') + '</th>' + (o.card ? '<th style="text-align:right">Карткою</th>' : '') + '<th style="text-align:right">Виручка</th></tr></thead><tbody>' +
@@ -1563,7 +1565,7 @@ async function loadChecks(){
     sb.from('company_checks').select('id, created_at, code, price, report, brokers(name, email, kind)').order('created_at', { ascending: false }).limit(300),
     sb.from('check_orders').select('id, created_at, code, email, amount, status, paid_at, report, token').neq('status', 'test').order('created_at', { ascending: false }).limit(300),
     sb.from('vehicle_checks').select('id, created_at, q, price, report, brokers(name, email, kind)').order('created_at', { ascending: false }).limit(300),
-    sb.from('vehicle_orders').select('id, created_at, q, email, amount, status, paid_at, report, token').order('created_at', { ascending: false }).limit(300),
+    sb.from('vehicle_orders').select('id, created_at, q, email, amount, status, paid_at, report, token, order_reference').order('created_at', { ascending: false }).limit(300),
     sb.from('cmr_orders').select('id, created_at, email, amount, status, paid_at, token, data').neq('status', 'test').order('created_at', { ascending: false }).limit(300)]);
   const rows = [
     ...(a.data || []).map(c => ({ at: c.created_at, code: c.code, rep: c.report, who: (c.brokers && c.brokers.name) || '—', whoSub: (c.brokers && c.brokers.email) || '', kind: c.brokers && c.brokers.kind === 'carrier' ? 'перевізник' : 'брокер',
@@ -1572,8 +1574,14 @@ async function loadChecks(){
       pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token, pt: o.paid_at })),
     ...(va.data || []).map(c => ({ veh: true, at: c.created_at, code: c.q, rep: c.report, who: (c.brokers && c.brokers.name) || '—', whoSub: (c.brokers && c.brokers.email) || '', kind: c.brokers && c.brokers.kind === 'carrier' ? 'перевізник' : 'брокер',
       pay: Number(c.price) ? 'Баланс · ' + uah(c.price) : 'повторний / адмін', paid: Number(c.price) || 0, ok: true })),
-    ...(vb.data || []).map(o => ({ veh: true, at: o.created_at, code: o.q, rep: o.report, who: o.email, whoSub: 'без кабінету', kind: '',
-      pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token, pt: o.paid_at })),
+    ...(vb.data || []).map(o => {
+      // покупки в iOS-застосунку: сума в доларах App Store (1,99 $), у виручку — приблизно в гривнях, до комісії Apple
+      const apple = String(o.order_reference || '').startsWith('apple-');
+      if (apple) return { veh: true, at: o.created_at, code: o.q, rep: o.report, who: o.email || 'iPhone', whoSub: 'App Store, без входу', kind: '',
+        pay: ' App Store · ' + String(o.amount).replace('.', ',') + ' $', paid: Math.round(Number(o.amount) * USD_UAH), ok: o.status === 'paid', token: o.token, pt: o.paid_at };
+      return { veh: true, at: o.created_at, code: o.q, rep: o.report, who: o.email, whoSub: 'без кабінету', kind: '',
+      pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token, pt: o.paid_at };
+    }),
     ...(cm.data || []).map(o => ({ cmr: true, at: o.created_at, code: (o.data && o.data.plate) || '', rep: null, route: o.data ? [o.data.taking_place, o.data.delivery_place].filter(Boolean).join(' → ') : '', who: o.email, whoSub: 'без кабінету', kind: '',
       pay: o.status === 'paid' ? 'Картка · ' + uah(o.amount) : 'Картка · ' + (o.status === 'pending' ? 'не оплачено' : o.status), paid: o.status === 'paid' ? Number(o.amount) : 0, ok: o.status === 'paid', token: o.token, pt: o.paid_at }))
   ].sort((x, y) => new Date(y.at) - new Date(x.at));
@@ -1591,14 +1599,15 @@ async function loadChecks(){
     sb.from('company_checks').select('created_at, price').limit(20000),
     sb.from('check_orders').select('created_at, paid_at, amount').eq('status', 'paid').limit(20000),
     sb.from('vehicle_checks').select('created_at, price').limit(20000),
-    sb.from('vehicle_orders').select('created_at, paid_at, amount').eq('status', 'paid').limit(20000),
+    sb.from('vehicle_orders').select('created_at, paid_at, amount, order_reference').eq('status', 'paid').limit(20000),
     sb.from('cmr_orders').select('created_at, paid_at, amount').eq('status', 'paid').limit(20000)]);
   const T = x => new Date(x).getTime();
   renderPer('ckStats', [
     ...(sa.data || []).map(c => ({ t: T(c.created_at), amt: Number(c.price) || 0 })),
     ...(sb2.data || []).map(o => ({ t: T(o.paid_at || o.created_at), amt: Number(o.amount) || 0, card: true })),
     ...(sc.data || []).map(c => ({ t: T(c.created_at), amt: Number(c.price) || 0 })),
-    ...[...(sd.data || []), ...(se.data || [])].map(o => ({ t: T(o.paid_at || o.created_at), amt: Number(o.amount) || 0, card: true }))], { noun: 'Перевірок', card: true });
+    ...(sd.data || []).filter(o => String(o.order_reference || '').startsWith('apple-')).map(o => ({ t: T(o.paid_at || o.created_at), amt: Math.round((Number(o.amount) || 0) * USD_UAH) })),
+    ...[...(sd.data || []).filter(o => !String(o.order_reference || '').startsWith('apple-')), ...(se.data || [])].map(o => ({ t: T(o.paid_at || o.created_at), amt: Number(o.amount) || 0, card: true }))], { noun: 'Перевірок', card: true });
   const vflags = r => !r ? '<span class="text-muted">звіт ще не відкрито</span>' : [r.wanted && r.wanted.found ? '<span style="color:var(--red)">у розшуку</span>' : 'не в розшуку', 'власників змінювалось: ' + (r.owner_changes ?? '—')].join(' · ');
   const flags = r => !r ? '<span class="text-muted">звіт ще не відкрито</span>' : [r.erb ? '<span style="color:var(--red)">боржник · ' + r.erb.n + ' ВП</span>' : 'не боржник',
     (r.bankrupt || []).length ? '<span style="color:var(--red)">банкрутство</span>' : 'без банкрутства', r.courts && r.courts.n ? 'суди: ' + r.courts.n : 'без судів'].join(' · ');
