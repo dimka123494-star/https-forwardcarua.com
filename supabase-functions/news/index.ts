@@ -57,6 +57,36 @@ ${btn(sub, "Так, хочу отримувати новини", "#111")}</div>
       `Хочете отримувати знижки й новини? ${sub}\n\nВи отримали цей лист, бо купували звіт на forwardcarua.com. Відписатися: ${unsub}\nТОВ «ФОРВАРД КАР ЮА» · forwardcarua.com`;
     return { subject, html, text };
   },
+  "2026-12-app-launch": (email) => {
+    const t = token(email);
+    const unsub = `${SITE}/vidpyska?t=${t}`, sub = `${SITE}/vidpyska?a=s&t=${t}`;
+    const utm = "utm_source=email&utm_medium=newsletter&utm_campaign=2026-12-app-launch";
+    const ios = `https://apps.apple.com/ua/app/id6849838442?ct=email-launch`, web = `${SITE}/app?${utm}`;
+    const subject = "НомерОК тепер на iPhone — перевірка авто за номером у кишені";
+    const btn = (href: string, label: string, bg = "#0F2942") => `<a href="${href}" style="display:inline-block;background:${bg};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px">${label}</a>`;
+    const li = (x: string) => `<li style="margin:0 0 6px">${x}</li>`;
+    const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:540px">
+<p style="margin:0 0 14px;color:#888;font-size:12px;text-transform:uppercase;letter-spacing:.05em">Новини НомерОК · рекламний лист</p>
+<p style="margin:0 0 12px">Добрий день!</p>
+<p style="margin:0 0 16px">Ви перевіряли авто на НомерОК (forwardcarua.com). У нас новина: <b>НомерОК вийшов в App Store</b> — тепер перевірка авто завжди під рукою, просто на телефоні.</p>
+<ul style="margin:0 0 18px;padding-left:20px">
+${li("📷 <b>Наведіть камеру на номер</b> — застосунок сам його прочитає")}
+${li("🔎 Історія реєстрацій МВС, розшук, ринкова ціна та оголошення з AUTO.RIA")}
+${li("🆓 Коротка довідка — безкоштовно, повний звіт — за кілька секунд")}
+${li("🗂 Усі звіти зберігаються в кабінеті, пакети на 5 і 10 звітів — вигідніші")}
+${li("🔔 «Стежити за авто» — сповіщення, коли щось зміниться")}
+</ul>
+<p style="margin:0 0 10px">${btn(ios, " Завантажити в App Store")}</p>
+<p style="margin:0 0 24px;font-size:13px;color:#555">Маєте Android? Відкрийте <a href="${web}" style="color:#0F2942">вебзастосунок НомерОК</a> і додайте його на головний екран.</p>
+<div style="margin:0 0 22px;padding:14px 16px;background:#f3f4f6;border-radius:10px">
+<p style="margin:0 0 10px">Хочете отримувати знижки на перевірки й новини сервісу? Без вашої згоди більше рекламних листів не надсилатимемо.</p>
+${btn(sub, "Так, хочу отримувати новини", "#111")}</div>
+<p style="margin:0;color:#888;font-size:12px">Ви отримали цей лист, бо купували звіт на forwardcarua.com. <a href="${unsub}" style="color:#888">Відписатися</a> — один клік.<br>ТОВ «ФОРВАРД КАР ЮА» · НомерОК · forwardcarua.com</p></div>`;
+    const text = `Новини НомерОК · рекламний лист\n\nДобрий день!\n\nВи перевіряли авто на НомерОК (forwardcarua.com). НомерОК вийшов в App Store — тепер перевірка авто завжди під рукою.\n\n` +
+      `- Наведіть камеру на номер — застосунок сам його прочитає\n- Історія реєстрацій МВС, розшук, ринкова ціна, оголошення AUTO.RIA\n- Коротка довідка безкоштовно\n- Звіти зберігаються в кабінеті, пакети 5 і 10 звітів вигідніші\n- «Стежити за авто» — сповіщення про зміни\n\n` +
+      `Завантажити в App Store: ${ios}\nAndroid — вебзастосунок: ${web}\n\nХочете отримувати знижки й новини? ${sub}\n\nВи отримали цей лист, бо купували звіт на forwardcarua.com. Відписатися: ${unsub}\nТОВ «ФОРВАРД КАР ЮА» · forwardcarua.com`;
+    return { subject, html, text };
+  },
 };
 
 Deno.serve(async (req) => {
