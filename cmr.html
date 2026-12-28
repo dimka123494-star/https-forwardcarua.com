@@ -231,7 +231,7 @@ async function loadToken(){
     bk.href = '/cmr-nakladna'; bk.textContent = 'Нова CMR';
     show();
     // «Покупка» — один раз, одразу після оплати
-    try{ const k = 'cmrTracked:' + TOKEN; if (!localStorage.getItem(k) && Date.now() - Date.parse(d.paid_at) < 3 * 3600e3){ localStorage.setItem(k, '1'); localStorage.removeItem('cmrDraft'); track('purchase', { value: d.amount, currency: 'UAH', transaction_id: 'cmr-' + TOKEN.slice(0, 12), items: [{ item_name: 'cmr' }] }); } }catch(e){}
+    try{ const k = 'cmrTracked:' + TOKEN; if (!localStorage.getItem(k) && (typeof adsEmail !== 'function' || adsEmail()) && Date.now() - Date.parse(d.paid_at) < 3 * 3600e3){ localStorage.setItem(k, '1'); localStorage.removeItem('cmrDraft'); track('purchase', { value: d.amount, currency: 'UAH', transaction_id: 'cmr-' + TOKEN.slice(0, 12), items: [{ item_name: 'cmr' }] }); } }catch(e){}
     return;
   }
   if (!d.status || d.status === 'pending' || d.status === 'inprocessing' || d.status === 'waitingamountconfirm'){

@@ -67,7 +67,7 @@
         document.title = 'Аналіз: ' + (d.report.name || 'ЄДРПОУ ' + d.report.code) + ' | МитнийБрокер';
         // «Покупка» — лише один раз, одразу після оплати: звіт зібрано щойно (checked_at < 3 год) і в цьому браузері ще не рахували;
         // повторні відкриття звіту з листа не мають подвоювати конверсії в Google Ads / Analytics
-        if ((function(){ try{ const k = 'ccTracked:' + t; if (localStorage.getItem(k)) return false; const at = Date.parse(d.report.checked_at || d.report.generated_at || ''); if (at && Date.now() - at > 3 * 3600e3) return false; localStorage.setItem(k, '1'); return true; }catch(e){ return sessionStorage.getItem('ccTracked') !== t; } })()){ try{ track('purchase', { value: d.report.price, currency: 'UAH', transaction_id: t.slice(0, 12), items: [{ item_name: 'company_check' }] }); sessionStorage.setItem('ccTracked', t); }catch(e){} }
+        if ((function(){ try{ const k = 'ccTracked:' + t; if (localStorage.getItem(k)) return false; /* покупку рахуємо лише на пристрої, з якого платили (там перед оплатою збережено email) — інакше відкриття звіту з листа на іншому пристрої дає дубль transaction_id від іншого користувача */ if (typeof adsEmail === 'function' && !adsEmail()) return false; const at = Date.parse(d.report.checked_at || d.report.generated_at || ''); if (at && Date.now() - at > 3 * 3600e3) return false; localStorage.setItem(k, '1'); return true; }catch(e){ return sessionStorage.getItem('ccTracked') !== t; } })()){ try{ track('purchase', { value: d.report.price, currency: 'UAH', transaction_id: t.slice(0, 12), items: [{ item_name: 'company_check' }] }); sessionStorage.setItem('ccTracked', t); }catch(e){} }
         return;
       }
       if (d.status === 'pending' || d.status === 'inprocessing' || !d.status){
