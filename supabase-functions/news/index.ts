@@ -87,6 +87,19 @@ ${btn(sub, "Так, хочу отримувати новини", "#111")}</div>
       `Завантажити в App Store: ${ios}\nAndroid — вебзастосунок: ${web}\n\nХочете отримувати знижки й новини? ${sub}\n\nВи отримали цей лист, бо купували звіт на forwardcarua.com. Відписатися: ${unsub}\nТОВ «ФОРВАРД КАР ЮА» · forwardcarua.com`;
     return { subject, html, text };
   },
+  "2027-01-newyear": (email) => {
+    const unsub = `${SITE}/vidpyska?t=${token(email)}`;
+    const subject = "З Новим 2027 роком від НомерОК 🎄";
+    const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:540px">
+<p style="margin:0 0 18px;font-size:34px;line-height:1">🎄</p>
+<p style="margin:0 0 14px;font-size:20px;font-weight:700;color:#0F2942">З Новим 2027 роком!</p>
+<p style="margin:0 0 14px">Дякуємо, що були з нами у 2026-му! Бажаємо в новому році спокійних доріг, чесних угод і лише «чистих» перевірок 🙂</p>
+<p style="margin:0 0 22px">Нехай кожне авто, яке ви обираєте, буде без сюрпризів, а дорога додому — безпечною.</p>
+<p style="margin:0 0 28px">З теплом,<br><b>команда НомерОК</b><br><a href="${SITE}/?utm_source=email&utm_medium=newsletter&utm_campaign=2027-01-newyear" style="color:#0F2942">forwardcarua.com</a></p>
+<p style="margin:0;color:#888;font-size:12px">Ви отримали цей лист, бо користувалися НомерОК на forwardcarua.com. <a href="${unsub}" style="color:#888">Відписатися</a> — один клік.<br>ТОВ «ФОРВАРД КАР ЮА» · НомерОК · forwardcarua.com</p></div>`;
+    const text = `З Новим 2027 роком!\n\nДякуємо, що були з нами у 2026-му! Бажаємо в новому році спокійних доріг, чесних угод і лише «чистих» перевірок :)\nНехай кожне авто, яке ви обираєте, буде без сюрпризів, а дорога додому — безпечною.\n\nЗ теплом, команда НомерОК\nforwardcarua.com\n\nВідписатися: ${unsub}\nТОВ «ФОРВАРД КАР ЮА» · forwardcarua.com`;
+    return { subject, html, text };
+  },
 };
 
 Deno.serve(async (req) => {
@@ -119,7 +132,7 @@ Deno.serve(async (req) => {
     let list: string[];
     if (p.test) list = [ADMIN];
     else {
-      const { data, error } = await db.rpc("marketing_recipients", { p_campaign: String(p.campaign) });
+      const { data, error } = await db.rpc("marketing_recipients", { p_campaign: String(p.campaign), p_ignore_recent: !!p.ignore_recent });
       if (error) return json({ error: error.message }, 500);
       list = (data ?? []).map((r: any) => r.email);
     }
