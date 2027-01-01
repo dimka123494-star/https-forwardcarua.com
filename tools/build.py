@@ -63,7 +63,7 @@ STATIC_CONTACTS = ('<a href="mailto:custom@forwardcarua.com">custom@forwardcarua
                    '<a href="tel:+380981722342">+38 098 172 23 42</a>'
                    '<a href="https://t.me/Dimakrykun95" target="_blank" rel="noopener">Telegram</a>'
                    '<span>Пн–Пт 9:00–18:00, Сб 10:00–15:00</span>')
-STATIC_BOTTOM = ('© 2026 ТОВ «ФОРВАРД КАР ЮА» · ЄДРПОУ 45002097<br>'
+STATIC_BOTTOM = ('© <span class="cy">2027</span><script>document.currentScript.previousSibling.textContent=new Date().getFullYear()</script> ТОВ «ФОРВАРД КАР ЮА» · ЄДРПОУ 45002097<br>'
                  '45400, Волинська обл., м. Нововолинськ, вул. Святого Володимира, 23, офіс 1')
 STATIC_FOOTER = (FOOTER.replace('<div class="footer-links" id="footerContacts"></div>',
                                 '<div class="footer-links">' + STATIC_CONTACTS + '</div>')
