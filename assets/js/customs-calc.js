@@ -9,7 +9,7 @@
     petrol: { small: 50, large: 100, threshold: 3000 },
     diesel: { small: 75, large: 150, threshold: 3500 }
   };
-  const PM_2026 = 3328; /* прожитковий мінімум для працездатних осіб на 01.01.2026 */
+  const PM_2026 = 3691; /* прожитковий мінімум для працездатних осіб на 01.01.2027 (назву змінної збережено) */
 
   let st = { mode: 'car', fuel: 'petrol', eur: 0, usd: 0, rateDate: '', broker: null, paid: false, last: null };
 
@@ -124,7 +124,7 @@
         '<div class="field" id="cc-exc-f"><label class="label" for="cc-exc">Ставка акцизу</label><input class="input" id="cc-exc" type="number" min="0" step="0.01" value="0"></div>' +
       '</div>' +
       '<div id="cc-exc-auto" style="display:none;margin-bottom:1rem">' +
-        '<div class="field"><label class="label" for="cc-exc-var">Ставка акцизу (ПКУ, ст. 215 і перехідні положення на 2026 р.)</label><select class="input" id="cc-exc-var" onchange="CustomsCalc.excUi()"></select></div>' +
+        '<div class="field"><label class="label" for="cc-exc-var">Ставка акцизу (ПКУ, ст. 215 і перехідні положення на 2027 р.)</label><select class="input" id="cc-exc-var" onchange="CustomsCalc.excUi()"></select></div>' +
         '<div class="field-row">' +
           '<div class="field"><label class="label" for="cc-exc-qty" id="cc-exc-qty-l">Кількість для акцизу</label><input class="input" id="cc-exc-qty" type="number" min="0" step="any"></div>' +
           '<div class="field" id="cc-exc-abv-f" style="display:none"><label class="label" for="cc-exc-abv">Міцність, % об.</label><input class="input" id="cc-exc-abv" type="number" min="0" max="100" step="0.1"></div>' +
@@ -135,7 +135,7 @@
       '</div>' +
       '<div class="field"><label class="label" for="cc-vat">ПДВ</label><select class="input" id="cc-vat"><option value="20">20%</option><option value="14">14%</option><option value="7">7%</option><option value="0">0% (звільнення)</option></select></div>' +
       '<div class="hint">Ставки ввізного мита підставляються з Митного тарифу України (Закон № 2697-IX) і їх можна змінити вручну. ' +
-        'Акциз підставляється з Податкового кодексу (ст. 215, для тютюну й пального — ставки 2026 р.). Ставки за угодами про вільну торгівлю і пільги з ПДВ перевіряйте окремо. Для легкових авто зручніше вкладка «Легкове авто».</div>' +
+        'Акциз підставляється з Податкового кодексу (ст. 215, для тютюну й пального — ставки 2027 р.). Ставки за угодами про вільну торгівлю і пільги з ПДВ перевіряйте окремо. Для легкових авто зручніше вкладка «Легкове авто».</div>' +
     '</div>' +
 
     '<div class="msg msg-err" id="cc-err"></div>' +
@@ -561,7 +561,7 @@
     else if (/штук/.test(unitTxt)) Object.assign(x, { base:'qty', label:'штук', short:'шт' });
     else Object.assign(x, { base:'qty', label: unitTxt, short: unitTxt });
     if (/^2402/.test(row.codes[0] || '')) x.note = 'плюс адвалорна частина 12% від максимальної роздрібної ціни, але не менше мінімального акцизного зобов\'язання';
-    if (row.src && /розд/.test(row.src)) x.note = (x.note ? x.note + '; ' : '') + 'ставка 2026 р.';
+    if (row.src && /розд/.test(row.src)) x.note = (x.note ? x.note + '; ' : '') + 'ставка 2027 р.';
     return x;
   }
   async function findExcise(code){
